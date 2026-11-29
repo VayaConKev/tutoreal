@@ -1153,3 +1153,15 @@
 - design-system/tutoreal/MASTER.md의 '근무 틈에 3분씩' → '5분씩', 의도 문서 intent/2026-11-25-login-badge.md 맨 아래에 한 줄
 - 실제 걸리는 시간인 대화 '약 3분'(대화 전 설명 카드, '다음 단계 · 약 N분')은 그대로
 - 서버는 그대로 (v0.72)
+
+## v1.47 (2026-11-29)
+- 129단계: 컬러 팔레트 A '남색 카드 + 다홍 한 점' 1단계, 색 변수 값 바꾸기 (규칙과 표는 img/PALETTE-A.md). 모든 사람
+- style.css 라이트·다크 변수(--bg, --card, --text, --muted, --line, --accent, --accent-soft, --on-accent, --tab-off, 다크 --nav-glass)를 표의 값으로. 다크 주 색은 청록 → 크림 #FFF4E0
+- --teal, --teal-ink, --teal-soft는 이름은 그대로 두고 값만 남색 계열로 (청록은 더 쓰지 않는다, 이름은 다음 정리 때 바꾼다)
+- 새 변수 --cta, --on-cta, --hero, --on-hero, --hero-muted, --hero-track, --hero-fill, --logo-ink, --logo-accent를 라이트·다크에 더함. --cta는 정의만 하고 버튼에는 2단계에서 쓴다
+- 홈 '이어서 하기' 카드만 --hero 계열로: 바탕, 글자, 작은 글자(흐리게 하던 opacity 대신 --hero-muted), 빈 막대, 진행 막대(--continue-fill과 다크 전용 덮어쓰기 줄을 지우고 --hero-fill), '새 기능' 칩, 카드 안 버튼 포커스 테두리(--on-hero)
+- '다 함' 표시를 '지금은 진하게, 다 한 건 연하게'로: 학습 경로 다 한 점은 연한 남색 바탕에 남색 ✓ (지금 점은 그대로 진한 남색), 묶음 칩 '다 함'은 연한 남색 바탕·회색 테두리·남색 ✓ (남색 테두리는 선택된 칸에만). --teal-ink와 --accent가 같은 값이 되어 다 한 점과 지금 점이 같은 색이 되던 것을 막음. ✓ 대비 라이트 10.1:1, 다크 11.7:1
+- manifest theme_color #003876 → #15336E (새 아이콘 바탕과 같게), background_color #f3f6f8 → #F4F5F8
+- 그대로 둔 것: 출입증(--badge-*, --pass-*, 다크 끈 #50b3b2는 4단계), 오늘의 단어 칸(--w-*), 고양이(--cat-*), 결과 슬립(--slip-*), --danger, --notice, 로고 파일, MASTER.md. --nav-bg는 쓰는 곳이 없어 다음 정리 때 지운다
+- 알고 남긴 것: 다크 이어서 하기 카드 안 버튼(--card)이 카드와 1.2:1로 묻힘 → 2단계. 출입증 다크 버튼은 var(--accent)라 저절로 크림색이 됨 → 4단계
+- 서버는 그대로 (v0.72)
