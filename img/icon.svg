@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
+  <!-- Tutoreal 앱 아이콘 (최종 후보 1: T 필라멘트, 하루 5분). 바탕은 정사각형 그대로 둔다: 아이폰과 안드로이드가 모서리를 알아서 둥글게 자른다. -->
+  <rect width="100" height="100" fill="#15336E"/>
+  <g fill="#F5B83D">
+    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" fill="#FF6A3D"/>
+    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(30 50 50)" fill="#FF6A3D"/>
+    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" transform="rotate(60 50 50)"/>
+    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(90 50 50)"/>
+    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" transform="rotate(120 50 50)"/>
+    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(150 50 50)"/>
+    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(210 50 50)"/>
+    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" transform="rotate(240 50 50)"/>
+    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(270 50 50)"/>
+    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" transform="rotate(300 50 50)"/>
+    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(330 50 50)"/>
+  </g>
+  <g fill="#FFF4E0">
+    <rect x="37" y="46.5" width="26" height="7" rx="3.5"/>
+    <rect x="46.5" y="46.5" width="7" height="40.5" rx="3.5"/>
+  </g>
+</svg>

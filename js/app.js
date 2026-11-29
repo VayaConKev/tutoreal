@@ -46,12 +46,7 @@ function loadAuto() {
 function saveAuto(on) {
   try { on ? localStorage.setItem(AUTO_KEY, '1') : localStorage.removeItem(AUTO_KEY); } catch { /* 저장 못 해도 동작 */ }
 }
-// 출입증 체크인 미리 보기 (123단계~): 이 기기에서 선생님·테스터 코드로 들어온 적이 있으면 새 로그인 화면 (128단계에서 모두에게 켜고 지운다).
-// 주소 뒤 표시는 쓰지 않는다: 아이폰 홈 화면 앱은 Safari와 저장 공간이 달라 시험할 수 없다
-const PASS_PREVIEW_KEY = 'tutoreal.passPreview';
-function passOn() {
-  try { return localStorage.getItem(PASS_PREVIEW_KEY) === '1'; } catch { return false; }
-}
+// 128단계: 출입증 체크인을 모두에게 켰다. 만드는 동안 쓰던 미리 보기 표시(tutoreal.passPreview)는 시작할 때 기기에서 지운다
 // 출입증 정보 (124단계): 체크인한 사람의 이름 · 캐릭터 · 소속 · 역할 · 번호 · SINCE를 이 기기에. 있으면 '다시 온 학생' 화면. 로그아웃하면 지운다
 const PASS_PROFILE_KEY = 'tutoreal.passProfile';
 function loadPassProfile() {
@@ -113,8 +108,8 @@ function show(name) {
   document.body.classList.toggle('no-brand', name === 'talk' || name === 'word' || ((name === 'drill' || name === 'detail') && lpOn()));
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   if (name === 'list' && chapters.length) renderList();   // 대화·문장 연습을 하고 돌아오면 진행 상황(79단계)을 새로 센다
-  if (name === 'detail') renderPath();
-  if (name === 'login') renderLoginLook();   // 123단계: 출입증 또는 예전 카드   // 학습 단계 목록도 돌아올 때마다 새로 센다 (107단계)
+  if (name === 'detail') renderPath();   // 학습 단계 목록도 돌아올 때마다 새로 센다 (107단계)
+  if (name === 'login') renderLoginLook();   // 123단계: 출입증 (128단계부터 모두)
   window.scrollTo(0, 0);
 }
 
@@ -144,10 +139,9 @@ function escapeHtml(s) {
 
 /* ── 접속 코드 ── */
 
-/** 로그인 안내 줄: 예전 화면은 빈칸, 출입증은 늘 안내 문구 자리를 두고 글만 바꾼다 (출입증 높이 고정) */
+/** 로그인 안내 줄: 늘 안내 문구 자리를 두고 글만 바꾼다 (출입증 높이 고정) */
 const PASS_HINT = '코드는 선생님께 받은 그대로 입력해 주세요.';
 function setLoginMsg(text) {
-  $('#login-msg').textContent = text;
   $('#pass-msg-text').textContent = text || PASS_HINT;
 }
 
@@ -296,21 +290,17 @@ function showPassFailure(err, code) {
   }
 }
 
-/** 로그인 화면 모습 (123단계): 미리 보기 기기면 출입증, 아니면 예전 카드. 띠의 날짜는 오늘 ('11.25 WED') */
+/** 로그인 화면 모습 (123단계, 128단계부터 모두): 출입증. 띠의 날짜는 오늘 ('11.25 WED') */
 const PASS_DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 let passIcon = '';   // 첫 방문의 사진 자리 (사람 모양 그림, index.html 그대로)
 function renderLoginLook() {
-  const on = passOn();
-  $('#login-form').hidden = on;
-  $('#pass-screen').hidden = !on;
-  if (!on) return;
   const d = new Date();
   $('#pass-stamp').textContent = `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${PASS_DAYS[d.getDay()]}`;
   // 124단계: 이 기기에 출입증 정보가 있으면 '다시 온 학생' (이름 · 캐릭터 · 소속 · 역할 · SINCE · No.), 없으면 첫 방문
   if (!passIcon) passIcon = $('#pass-photo').innerHTML;
   const p = loadPassProfile();
-  $('#pass-title').textContent = p ? `${p.name} 님, 다시 오셨네요` : '오늘의 3분, 체크인';
-  $('#pass-sub').textContent = p ? '오늘도 3분만 체크인해요.' : '출입증에 접속 코드를 찍고 들어가요.';
+  $('#pass-title').textContent = p ? `${p.name} 님, 다시 오셨네요` : '오늘의 5분, 체크인';
+  $('#pass-sub').textContent = p ? '오늘도 5분만 체크인해요.' : '출입증에 접속 코드를 찍고 들어가요.';
   const pic = p && p.avatar && avatars.students[p.avatar];
   $('#pass-photo').innerHTML = !p ? passIcon
     : pic ? `<img src="img/avatars/${escapeHtml(pic)}" alt="">` : escapeHtml(String(p.name).trim().charAt(0).toUpperCase());
@@ -323,52 +313,38 @@ function renderLoginLook() {
 }
 
 async function enter(code, auto = false) {
-  const pass = passOn();
-  const submit = pass ? $('#pass-submit') : $('#login-submit');
-  if (pass) {
-    stopPassRetry();
-    if (!auto) { passRetry.n = 0; setPassState(''); }   // 직접 누르면 처음 모습으로, 자동 다시 시도는 다시 3번
-  }
+  const submit = $('#pass-submit');
+  stopPassRetry();
+  if (!auto) { passRetry.n = 0; setPassState(''); }   // 직접 누르면 처음 모습으로, 자동 다시 시도는 다시 3번
   submit.disabled = true;
   submit.textContent = '확인 중…';
-  if (!pass || passState !== 'slow') setLoginMsg('');   // 서버 지연 안내는 다시 시도하는 동안 그대로
+  if (passState !== 'slow') setLoginMsg('');   // 서버 지연 안내는 다시 시도하는 동안 그대로
   try {
     const { name, role, avatar, course, server, badge, nextClass } = await login(code);
-    // 123단계: 선생님·테스터 코드로 들어오면 이 기기는 다음부터 출입증 화면 (미리 보기)
-    if (role === 'teacher' || role === 'tester') { try { localStorage.setItem(PASS_PREVIEW_KEY, '1'); } catch { /* 괜찮음 */ } }
-    if (passOn()) {
-      passRetry.n = 0;
-      setPassState('');
-      // 124단계: 출입증에서는 자동 체크인을 켠 사람만 기기에 코드를 남긴다. 출입증 정보는 늘 남겨 다음에 '다시 온 학생'으로
-      keepCode(code, loadAuto());
-      const b = badge || {};
-      savePassProfile({ name, avatar, dept: b.dept || 'TUTOREAL MEMBERS', role: b.role || '', no: b.no || '', since: b.since || '' });
-    } else {
-      saveCode(code);
-    }
+    passRetry.n = 0;
+    setPassState('');
+    // 124단계: 자동 체크인을 켠 사람만 기기에 코드를 남긴다. 출입증 정보는 늘 남겨 다음에 '다시 온 학생'으로
+    keepCode(code, loadAuto());
+    const b = badge || {};
+    savePassProfile({ name, avatar, dept: b.dept || 'TUTOREAL MEMBERS', role: b.role || '', no: b.no || '', since: b.since || '' });
     me.name = name;
     me.avatar = avatar;
     me.course = course;
     renderMe();
     $('#tab-teacher').hidden = role !== 'teacher';   // 화면에서만 숨긴다. 서버도 요청마다 역할을 확인한다.
     setVersion(server);
-    if (passOn()) {
-      // 126단계: 체크인 성공 화면을 3초 보여 주고 홈으로. 챕터는 그동안 불러 둔다
-      renderLoginLook();
-      showPassSuccess(nextClass);
-    } else {
-      show('list');
-    }
+    // 126단계: 체크인 성공 화면을 3초 보여 주고 홈으로. 챕터는 그동안 불러 둔다
+    renderLoginLook();
+    showPassSuccess(nextClass);
     loadChapters();
   } catch (err) {
     console.warn(err);
     if (err.message === 'INVALID_CODE') saveCode('');
-    if (pass) showPassFailure(err, code);   // 125단계: 코드 오류 / 서버 지연
-    else setLoginMsg(errorText(err));
+    showPassFailure(err, code);   // 125단계: 코드 오류 / 서버 지연
     show('login');
   } finally {
     submit.disabled = false;
-    submit.textContent = pass ? passButtonText() : '로그인';
+    submit.textContent = passButtonText();
   }
 }
 
@@ -381,13 +357,12 @@ function logout() {
   renderWordCard();
   classChapterId = '';
   $('#continue-box').innerHTML = '';   // 이어서 하기 카드도 다음 사람의 챕터를 받은 뒤 다시 그린다 (109단계)
-  $('#login-code').value = '';
   $('#pass-code').value = '';
   stopPassRetry();
   setPassState('');
   setLoginMsg('');
   show('login');
-  (passOn() ? $('#pass-code') : $('#login-code')).focus();
+  $('#pass-code').focus();
 }
 
 /* ── 챕터 ── */
@@ -3078,13 +3053,13 @@ function nextTheme() {
 function submitCode(input) {
   const code = input.value.trim();
   if (!code) {
-    if (passOn()) { stopPassRetry(); setPassState(''); }
+    stopPassRetry();
+    setPassState('');
     setLoginMsg('접속 코드를 입력해 주세요.');
     return;
   }
   enter(code);
 }
-$('#login-form').addEventListener('submit', (e) => { e.preventDefault(); submitCode($('#login-code')); });
 $('#pass-form').addEventListener('submit', (e) => {   // 123단계 출입증
   e.preventDefault();
   if (passState === 'success') { passGoHome(); return; }   // 126단계: '바로 시작하기'
@@ -3687,10 +3662,9 @@ loadAvatars().then(() => { renderMe(); if (!$('#view-login').hidden) renderLogin
 show('login');
 // 저장된 코드는 입력칸에 채워 두기만 한다. '다음부터 자동 로그인'을 체크한 사람만 바로 들어간다.
 const saved = loadCode();
-// 예전 카드와 출입증의 체크박스는 같은 설정. 출입증에서는 이 체크가 코드 저장 여부도 정한다 (124단계)
-const syncAuto = (on) => { saveAuto(on); $('#auto-login').checked = on; $('#pass-auto').checked = on; };
+// '다음부터 자동 체크인'은 코드를 기기에 남길지도 정한다 (124단계)
+const syncAuto = (on) => { saveAuto(on); $('#pass-auto').checked = on; };
 syncAuto(loadAuto());
-$('#auto-login').addEventListener('change', (e) => syncAuto(e.target.checked));
 $('#pass-auto').addEventListener('change', (e) => {
   syncAuto(e.target.checked);
   if (!e.target.checked) keepCode(codeMem, false);   // 124단계: 자동 체크인을 끄면 기기에 남은 코드를 지운다
@@ -3707,10 +3681,10 @@ $('#pass-switch').addEventListener('click', () => {
   renderLoginLook();
   $('#pass-code').focus();
 });
-// 출입증에서 자동 체크인이 꺼져 있으면 예전에 저장된 코드를 지운다 (124단계 규칙, 예전 화면은 그대로)
-if (saved && passOn() && !loadAuto()) saveCode('');
+// 자동 체크인이 꺼져 있으면 예전에 저장된 코드를 지운다 (124단계 규칙, 128단계부터 모든 기기. 예전 로그인 화면은 늘 저장했다)
+if (saved && !loadAuto()) saveCode('');
+try { localStorage.removeItem('tutoreal.passPreview'); } catch { /* 괜찮음 */ }   // 128단계: 미리 보기 표시는 이제 쓰지 않는다
 if (loadCode()) {
-  $('#login-code').value = saved;
   $('#pass-code').value = saved;
   if (loadAuto()) enter(saved);
 }

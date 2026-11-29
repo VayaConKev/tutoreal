@@ -118,8 +118,6 @@ h2.page-title { font-size: 22px; color: var(--text); font-weight: 800; letter-sp
 .goal-list li { margin: 0; }
 .chapter-goal .goal-list { font-size: 14px; }
 #detail-goal .goal-list { margin: 0; }
-.auto-login { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--muted); font-size: 15px; margin: -12px 0 4px; cursor: pointer; }   /* v1.40: 누르는 높이 23 → 44px (바깥 여백을 줄여 자리는 비슷하게) */
-.auto-login input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .chevron { flex: none; display: inline-flex; color: var(--muted); }   /* v1.42: 글자 › 대신 선 아이콘 */
 /* 넘기기·들어가기 화살표 (v1.42): 뒤로 가기 아이콘(.back-icon)과 같은 선 굵기 2 */
 .chev-icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -935,7 +933,7 @@ body.no-brand #view-detail.lp { padding-top: 16px; }   /* v1.43: 아이폰 홈 �
   --pass-heading: var(--text); --pass-strap: #50b3b2; --pass-clip: #5b6676; --pass-primary: var(--accent); --pass-on-primary: var(--on-accent);
   --pass-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
-.pass-screen[hidden], #login-form[hidden] { display: none; }
+.pass-screen[hidden] { display: none; }
 .pass-screen p { margin: 0; }
 .pass-head { padding: 0 12px; min-height: 64px; }
 .pass-title { margin: 0 0 4px; font-size: 26px; font-weight: 800; color: var(--pass-heading); letter-spacing: -0.3px; }
