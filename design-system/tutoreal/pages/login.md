@@ -1,6 +1,6 @@
 # 로그인 · 출입증 체크인 (페이지 규칙)
 
-- 기준: `style.css` 886행~ (`.pass-*`), `docs/design/tutoreal-login-badge-final.html`, `intent/2026-11-25-login-badge.md`
+- 기준: `style.css` 917행~ (`.pass-*`), `docs/design/tutoreal-login-badge-final.html`, `intent/2026-11-25-login-badge.md`
 - 대상: 123~128단계 출입증 화면. 128단계(v1.44)부터 모든 사람의 로그인 화면이다 (예전 '접속 코드' 카드와 미리 보기 스위치는 지움).
 - 이 파일이 `MASTER.md`보다 앞선다. 여기 없는 것은 MASTER를 따른다.
 
@@ -28,30 +28,34 @@
 | `--badge-input` | `#F3F4F6` | 입력칸 바탕 |
 | `--badge-input-line` | `#8A93A0` | 입력칸 기본 테두리 (v1.41, 흰 바탕과 3.1:1) |
 | `--badge-placeholder` | `#8A93A0` | 정의만 남음. 안내 글은 v1.41부터 `--badge-muted` (5.4:1) |
-| `--badge-soft` | `#E4F0EF` | 사진 자리, NEXT CLASS 카드 |
-| `--badge-soft-ink` | `#256B69` | 연청록 위 글자 (이니셜, NEXT CLASS, D-day) |
-| `--badge-pass` | `#2F7A78` | 기본 띠, 출석 도장 |
-| `--badge-success` | `#1A7A50` | 성공 띠, 사진 위 ✓ |
+| `--badge-soft` | `#E6EAF4` | 사진 자리, NEXT CLASS 카드 |
+| `--badge-soft-ink` | `#15336E` | 연남색 위 글자 (이니셜, NEXT CLASS, D-day) |
+| `--badge-pass` | `#15336E` | 기본·성공 띠, 체크인한 날 도장, 사진 위 ✓ (132단계 남색, 이름은 그대로) |
+| `--badge-cta` / `--badge-on-cta` | `#FF6A3D` / `#14182A` | 출입증의 다홍 한 곳: 체크인 전 주 버튼, 성공 뒤 오늘 도장 |
 | `--badge-danger` | `#C43D3D` | 오류 띠·테두리·입력 테두리 (앱 `--danger` 라이트와 같음) |
 | `--badge-danger-soft` | `#FDF1F1` | 오류 입력칸 바탕 |
 | `--badge-danger-text` | `#B42318` | 오류 문구 |
 | `--badge-warn` | `#9A5B00` | 지연 띠·테두리 (앱 `--notice` 라이트와 같음) |
 | `--badge-warn-text` | `#7A4300` | 지연 문구 |
-| `--badge-brand` | `#15336E` | 아래 로고 'Tuto', 입력칸 포커스 테두리 |
-| `--badge-brand-accent` | `#2F7A78` | 아래 로고 'real' |
+| `--badge-brand` | `#15336E` | 입력칸 포커스 테두리 |
 
-띠 글자는 늘 흰색(`#FFFFFF`): 기본 5.0:1 · 성공 5.3:1 · 오류 5.1:1 · 지연 5.4:1.
+아래 로고는 `img/wordmark.svg` ('Tuto' `#15336E` · 'real' `#E04A16`, 파일에 고정).
+
+띠 글자는 늘 흰색(`#FFFFFF`): 기본·성공 12.1:1 · 오류 5.1:1 · 지연 5.4:1.
 
 ### 2-2. 출입증 바깥 (`--pass-*` + 앱 변수)
 
 | 자리 | 라이트 | 다크 |
 |---|---|---|
-| 화면 바탕 · 띠 구멍 | `--bg` #F3F6F8 | `--bg` #0B141D |
-| 제목 `--pass-heading` | `#15336E` | `--text` #E5EDF2 |
-| 부제 · 체크박스 글 · 다른 코드 링크 | `--muted` #5B6B7C | `--muted` #93A7B6 |
-| 목걸이 줄 `--pass-strap` | `#15336E` | `#50B3B2` |
+| 화면 바탕 · 띠 구멍 | `--bg` #F4F5F8 | `--bg` #0D1528 |
+| 제목 `--pass-heading` | `#15336E` | `--text` #ECEFF6 |
+| 부제 · 체크박스 글 · 다른 코드 링크 | `--muted` #5A6478 | `--muted` #9AA4BC |
+| 체크박스 표시 (카드 밖) | `--accent` #15336E | `--accent` #FFF4E0 |
+| 목걸이 줄 `--pass-strap` | `#15336E` | `#4A67AD` |
 | 클립 `--pass-clip` | `#B8C0CC` | `#5B6676` |
-| 주 버튼 `--pass-primary` / 글자 | `#15336E` / `#FFFFFF` | `--accent` #50B3B2 / `--on-accent` #04223F |
+| 주 버튼 (체크인 · 다시 체크인 · 지금 다시 시도) | `--badge-cta` #FF6A3D / `#14182A` | 라이트와 같음 (고정) |
+| 확인 중 버튼 (`disabled`) | `--line` #E1E4EB / `--muted` #5A6478 | `--line` #26314F / `--muted` #9AA4BC |
+| 성공 '바로 시작하기' | `--accent` #15336E / `--on-accent` #FFFFFF | `--accent` #FFF4E0 / `--on-accent` #0D1528 |
 | 출입증 그림자 `--pass-shadow` | `0 8px 24px rgba(21,51,110,.12)` | `0 8px 24px rgba(0,0,0,.45)` |
 
 디자인 파일과 다른 점 (구현이 앞선다): 바깥 바탕·부제는 디자인 파일의 `--p-bg`·`--p-sub` 대신 앱 변수(`--bg`, `--muted`)를 쓴다. 로고 칩·테마 버튼은 앱 머리줄 그대로.
@@ -82,17 +86,18 @@
 ```
 
 - 좌우: 출입증 바깥 여백 12px. 359px 이하에서는 바깥 여백 0, 안쪽 16px.
-- 출석 도장: 7칸 그리드, 점 30px, 빈 날은 1.5px 점선 `--badge-line`, 체크한 날 `--badge-pass` + 흰 ✓, 오늘은 요일 글자 굵게.
+- 출석 도장: 7칸 그리드, 점 30px, 빈 날은 1.5px 점선 `--badge-line`, 체크한 날 `--badge-pass`(남색) + 흰 ✓, 오늘(체크인함)은 `--badge-cta`(다홍) + `#14182A` ✓, 오늘은 요일 글자 굵게.
+- 다홍은 한 순간에 한 곳: 체크인 전에는 주 버튼(도장은 성공 화면에서만 보임), 성공 뒤에는 오늘 도장(버튼은 `--accent`). 확인 중에는 버튼이 회색이라 다홍이 없다. 로고의 'real'은 로고라서 세지 않는다.
 
 ## 5. 상태 5가지
 
 | 상태 | 클래스 | 띠 (색 · 문구) | 출입증 테두리 | 가운데 | 안내 문구 | 주 버튼 |
 |---|---|---|---|---|---|---|
-| 1. 첫 방문 | (없음) | `--badge-pass` · TUTOREAL PASS · 날짜 | `--badge-line` | 사람 아이콘, NEW MEMBER, PASS CODE 입력 | ⓘ 코드는 선생님께 받은 그대로 입력해 주세요. (`--badge-muted`) | 체크인 |
+| 1. 첫 방문 | (없음) | `--badge-pass` · TUTOREAL PASS · 날짜 | `--badge-line` | 사람 아이콘, NEW MEMBER, PASS CODE 입력 | ⓘ 코드는 선생님께 받은 그대로 입력해 주세요. (`--badge-muted`) | 체크인 (다홍, 확인 중에는 회색 '확인 중…') |
 | 2. 다시 온 학생 | (없음, 기기에 저장된 출입증 정보) | 1과 같음 | 1과 같음 | 캐릭터 그림(없으면 이니셜), 이름·소속·역할, 입력 | 1과 같음 | 체크인 + '○○ 님이 아닌가요? 다른 코드로 체크인' |
-| 3. 체크인 성공 | `.is-success` | `--badge-success` · CHECKED IN · 날짜 · 시각 | 1과 같음 | 사진 위 ✓, NEXT CLASS(챕터·날짜·D-day, 없으면 '곧 올라와요') + THIS WEEK | (숨김) | 바로 시작하기 (3초 뒤 자동 홈) |
-| 4. 코드 오류 | `.is-error` | `--badge-danger` · CHECK-IN FAILED | `--badge-danger` | 입력 테두리 `--badge-danger`, 바탕 `--badge-danger-soft`, `aria-invalid` | **확인되지 않은 코드예요.** … (`--badge-danger-text`, `role="alert"`) | 다시 체크인. 출입증 좌우 흔들림 360ms 한 번 |
-| 5. 서버 지연 | `.is-slow` | `--badge-warn` · PLEASE WAIT | `--badge-warn` | 코드 유지 | **서버가 잠시 느려요.** 10초 뒤 자동으로 다시 시도할게요. (`--badge-warn-text`, `role="status"`) | 지금 다시 시도 (10초마다 3번 자동) |
+| 3. 체크인 성공 | `.is-success` | `--badge-pass` · CHECKED IN · 날짜 · 시각 | 1과 같음 | 사진 위 남색 ✓, NEXT CLASS(챕터·날짜·D-day, 없으면 '곧 올라와요') + THIS WEEK(오늘 다홍) | (숨김) | 바로 시작하기 (`--accent`, 3초 뒤 자동 홈) |
+| 4. 코드 오류 | `.is-error` | `--badge-danger` · CHECK-IN FAILED | `--badge-danger` | 입력 테두리 `--badge-danger`, 바탕 `--badge-danger-soft`, `aria-invalid` | **확인되지 않은 코드예요.** … (`--badge-danger-text`, `role="alert"`) | 다시 체크인 (다홍). 출입증 좌우 흔들림 360ms 한 번 |
+| 5. 서버 지연 | `.is-slow` | `--badge-warn` · PLEASE WAIT | `--badge-warn` | 코드 유지 | **서버가 잠시 느려요.** 10초 뒤 자동으로 다시 시도할게요. (`--badge-warn-text`, `role="status"`) | 지금 다시 시도 (다홍, 10초마다 3번 자동) |
 
 - 코드를 고치면 1·2의 모습으로 돌아간다.
 - 3의 찍힘 효과 320ms(`.pass.stamp`), 4의 흔들림(`.pass.shake`)은 움직임 줄이기에서 끈다.
@@ -103,3 +108,4 @@
 - 가로 넘침 없음. 320 폭에서 오류·지연 문구 두 줄이 44px 자리에 잘리지 않고 들어감.
 - 대비: 이름 14.7:1, 보조 글 6.0:1, 오류 문구 6.6:1, 지연 문구 8.0:1, 연청록 위 글자 5.3:1, 바깥 제목 11.2:1(라이트)·15.7:1(다크).
 - 2026-11-26 미달이던 것은 고침: 입력칸 안내 글 2.8 → 5.4:1, 입력칸 테두리 1.3 → 3.1:1 (v1.41), 테마 버튼 34 → 44px (v1.40). 오류 상태의 빨간 테두리는 그대로.
+- 2026-11-29 (v1.50 팔레트 A, 320·375 폭, 라이트·다크): 띠 흰 글자 12.1:1, 연남색 위 글자 10.1:1, 다홍 버튼 글자 6.2:1, 오늘 도장 ✓ 6.2:1(도장/카드 2.85:1은 받아들임), 남색 도장/카드 12.1:1, 성공 버튼 글자 12.1:1(라이트)·16.7:1(다크), 확인 중 버튼 글자 4.7:1·5.2:1. 다홍이 두 곳 보이는 순간 없음.

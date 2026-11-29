@@ -923,22 +923,23 @@ body.no-brand #view-detail.lp { padding-top: 16px; }   /* v1.43: 아이폰 홈 �
 @font-face { font-family: 'JetBrains Mono'; src: url('fonts/jetbrains-mono-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
 .pass-screen {
   --badge-card: #ffffff; --badge-line: #e2e5ea; --badge-text: #1f2937; --badge-muted: #5b6472; --badge-input: #f3f4f6;
-  --badge-soft: #e4f0ef; --badge-soft-ink: #256b69; --badge-pass: #2f7a78; --badge-success: #1a7a50;
+  --badge-soft: #e6eaf4; --badge-soft-ink: #15336e; --badge-pass: #15336e;   /* 132단계: 팔레트 A 남색 (--badge-pass는 이름 그대로, 띠·도장·사진 위 ✓) */
+  --badge-cta: #ff6a3d; --badge-on-cta: #14182a;   /* 132단계: 출입증의 다홍 한 곳 (체크인 전 버튼, 성공 뒤 오늘 도장) */
   --badge-danger: #c43d3d; --badge-danger-soft: #fdf1f1; --badge-danger-text: #b42318; --badge-warn: #9a5b00; --badge-warn-text: #7a4300;
-  --badge-brand: #15336e; --badge-brand-accent: #2f7a78; --badge-placeholder: #8a93a0;
+  --badge-brand: #15336e; --badge-placeholder: #8a93a0;
   --badge-input-line: #8a93a0;   /* v1.41: 입력칸 테두리. 출입증 바탕(흰색)과 3.1:1 (예전 --badge-line은 1.3:1) */
   --badge-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --pass-heading: #15336e; --pass-strap: #15336e; --pass-clip: #b8c0cc; --pass-primary: #15336e; --pass-on-primary: #ffffff;
+  --pass-heading: #15336e; --pass-strap: #15336e; --pass-clip: #b8c0cc;
   --pass-shadow: 0 8px 24px rgba(21, 51, 110, 0.12);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .pass-screen {
-    --pass-heading: var(--text); --pass-strap: #50b3b2; --pass-clip: #5b6676; --pass-primary: var(--accent); --pass-on-primary: var(--on-accent);
+    --pass-heading: var(--text); --pass-strap: #4a67ad; --pass-clip: #5b6676;   /* 132단계: 끈 청록 → 남색 계열 */
     --pass-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   }
 }
 :root[data-theme="dark"] .pass-screen {
-  --pass-heading: var(--text); --pass-strap: #50b3b2; --pass-clip: #5b6676; --pass-primary: var(--accent); --pass-on-primary: var(--on-accent);
+  --pass-heading: var(--text); --pass-strap: #4a67ad; --pass-clip: #5b6676;
   --pass-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 .pass-screen[hidden] { display: none; }
@@ -988,12 +989,13 @@ body.no-brand #view-detail.lp { padding-top: 16px; }   /* v1.43: 아이폰 홈 �
 
 .pass-below { padding: 16px 12px 0; display: flex; flex-direction: column; gap: 6px; }
 .pass-auto { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--muted); cursor: pointer; }
-.pass-auto input { width: 22px; height: 22px; margin: 0; accent-color: var(--pass-primary); }
+.pass-auto input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }   /* 132단계: 출입증 카드 밖(화면 바탕)이라 앱 변수 */
 .pass-go {
-  width: 100%; min-height: 56px; border: 0; border-radius: 16px; background: var(--pass-primary); color: var(--pass-on-primary);
+  width: 100%; min-height: 56px; border: 0; border-radius: 16px; background: var(--badge-cta); color: var(--badge-on-cta);   /* 132단계: 다홍 (테마와 상관없이 라이트 값) */
   font: inherit; font-size: 17px; font-weight: 800; cursor: pointer;
 }
-.pass-go:disabled { opacity: 0.6; cursor: default; }
+.pass-go:disabled { background: var(--line); color: var(--muted); opacity: 1; cursor: default; }   /* 132단계: '확인 중…' 회색 (130단계 button.primary와 같음) */
+.pass-screen.is-success .pass-go { background: var(--accent); color: var(--on-accent); }   /* 132단계: 성공 뒤엔 오늘 도장이 다홍이라 버튼은 남색(다크 크림) */
 /* 125단계: 코드 오류(빨강) · 서버 지연(주황). 출입증 테두리 두께는 늘 2px, 색만 바꾼다. 오류면 좌우로 한 번 흔들림 */
 .pass-screen.is-error { --pass-band: var(--badge-danger); --pass-border: var(--badge-danger); --pass-input-border: var(--badge-danger); --pass-input-bg: var(--badge-danger-soft); --pass-msg: var(--badge-danger-text); }
 .pass-screen.is-slow { --pass-band: var(--badge-warn); --pass-border: var(--badge-warn); --pass-msg: var(--badge-warn-text); }
@@ -1007,7 +1009,6 @@ body.no-brand #view-detail.lp { padding-top: 16px; }   /* v1.43: 아이폰 홈 �
 .pass-entry, .pass-done { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .pass-done, .pass-screen.is-success .pass-entry { visibility: hidden; }
 .pass-screen.is-success .pass-done { visibility: visible; }
-.pass-screen.is-success { --pass-band: var(--badge-success); }
 .pass-screen.is-success .pass-auto, .pass-screen.is-success .pass-switch { visibility: hidden; }
 .pass-next { background: var(--badge-soft); border-radius: 14px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .pass-next-text { min-width: 0; }
@@ -1020,10 +1021,11 @@ body.no-brand #view-detail.lp { padding-top: 16px; }   /* v1.43: 아이폰 홈 �
 .pass-week-days li { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--badge-muted); }
 .pass-dot { width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; border: 1.5px dashed var(--badge-line); display: flex; align-items: center; justify-content: center; }
 .pass-week-days .on .pass-dot { background: var(--badge-pass); border: 0; color: #ffffff; }
+.pass-week-days .on.today .pass-dot { background: var(--badge-cta); color: var(--badge-on-cta); }   /* 132단계: 오늘 도장 다홍 (성공 화면에서만 보임) */
 .pass-week-days .today { color: var(--badge-text); font-weight: 800; }
 .pass-check {
   position: absolute; right: -6px; bottom: -6px; width: 28px; height: 28px; border-radius: 50%; box-sizing: border-box;
-  background: var(--badge-success); border: 3px solid var(--badge-card); color: #ffffff; display: flex; align-items: center; justify-content: center;
+  background: var(--badge-pass); border: 3px solid var(--badge-card); color: #ffffff; display: flex; align-items: center; justify-content: center;
 }
 @keyframes pass-stamp { 0% { transform: scale(1); } 35% { transform: scale(0.97) translateY(2px); } 100% { transform: scale(1); } }
 .pass.stamp { animation: pass-stamp 320ms ease-out 1; }

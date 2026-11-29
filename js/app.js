@@ -178,7 +178,7 @@ function stopPassRetry() {
   clearTimeout(passRetry.timer);
   passRetry.timer = 0;
 }
-/* ── 체크인 성공 (126단계): 초록 띠 CHECKED IN과 시각, 사진 자리에 ✓, 입력칸 대신 NEXT CLASS 카드, 찍히는 효과.
+/* ── 체크인 성공 (126단계): 남색 띠(132단계, 예전 초록) CHECKED IN과 시각, 사진 자리에 ✓, 입력칸 대신 NEXT CLASS 카드, 찍히는 효과.
    자동 체크인이어도 3초 보여 주고 홈으로 ('바로 시작하기'를 누르면 바로). 챕터 목록은 그동안 미리 불러 둔다 ── */
 const PASS_HOME_MS = 3000;   // 128단계 전 휴대폰 시험: 1초는 너무 짧아 3초로 (2026-11-25)
 const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
@@ -205,7 +205,7 @@ function renderPassNext(nc) {
   $('#pass-next-dday').textContent = !day ? '' : left === 0 ? 'D-DAY' : `D-${left}`;
 }
 /* ── THIS WEEK 출석 도장 (127단계): 체크인한 날(이 기기의 날짜)을 이 기기에만 저장하고 서버로 보내지 않는다.
-   월~일 7칸, 체크인한 날은 청록 ✓, 오늘은 굵게, 빈 날은 연한 점선만 (끊김을 알리는 문구는 쓰지 않는다) ── */
+   월~일 7칸, 체크인한 날은 남색 ✓, 오늘은 다홍(132단계)·굵게, 빈 날은 연한 점선만 (끊김을 알리는 문구는 쓰지 않는다) ── */
 const PASS_DAYS_KEY = 'tutoreal.passDays';
 const PASS_DAYS_MAX = 60;   // 최근 날짜만 남긴다
 const dayKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
