@@ -66,11 +66,8 @@ body.no-brand .wrap { padding-top: max(14px, env(safe-area-inset-top, 0px)); }
   border: 1px solid var(--line); background: var(--card); color: var(--muted); font: inherit; font-size: 13px;
 }
 .theme-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* 로고: 원본 그림의 체크무늬 배경을 잘라 낸 흰 알약 모양. 모서리를 둥글게 잘라 남은 배경을 가린다 */
-.brand img { display: block; height: 40px; width: auto; border-radius: 999px; box-shadow: 0 1px 4px rgba(20, 30, 50, 0.10); }
-/* 다크 모드 (86단계): 흰 알약 로고가 혼자 아주 밝아서 조금 어둡게 */
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .brand img { filter: brightness(0.82); box-shadow: none; } }
-:root[data-theme="dark"] .brand img { filter: brightness(0.82); box-shadow: none; }
+/* 로고 (131단계): img/logo-inline.svg를 HTML에 넣음. 'Tuto'·'real' 색은 --logo-ink·--logo-accent로 라이트·다크가 바뀜 */
+.brand svg { display: block; height: 36px; width: auto; aspect-ratio: 5632 / 1385; }
 
 /* 첫 화면 인사 */
 .greet { display: flex; align-items: center; gap: 14px; margin: 0 0 24px; }
@@ -985,8 +982,8 @@ body.no-brand #view-detail.lp { padding-top: 16px; }   /* v1.43: 아이폰 홈 �
 .pass-msg { height: 44px; display: flex; gap: 8px; align-items: flex-start; color: var(--pass-msg, var(--badge-muted)); font-size: 13px; line-height: 1.55; overflow: hidden; }
 .pass-msg svg { flex: none; margin-top: 1px; }
 .pass-foot { border-top: 1px dashed var(--badge-line); margin: 0 20px; padding: 10px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.pass-logo { font-weight: 800; font-size: 16px; letter-spacing: -0.3px; color: var(--badge-brand); }
-.pass-logo b { color: var(--badge-brand-accent); font-weight: 800; }
+.pass-logo { line-height: 0; }   /* 131단계: 글자 로고 → img/wordmark.svg (출입증은 늘 라이트) */
+.pass-logo img { display: block; height: 13px; width: auto; }
 .pass-issue { font: 500 10px var(--badge-mono); letter-spacing: 1.5px; color: var(--badge-muted); }
 
 .pass-below { padding: 16px 12px 0; display: flex; flex-direction: column; gap: 6px; }
