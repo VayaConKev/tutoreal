@@ -10,7 +10,7 @@
   --cta: #FF6A3D; --on-cta: #14182A;   /* 129단계: 지금 누를 버튼 하나 (정의만, 2단계부터 씀) */
   --hero: #15336E; --on-hero: #FFFFFF; --hero-muted: #C9D3EA; --hero-track: #2A4785; --hero-fill: #FFFFFF;   /* 홈 '이어서 하기' 카드 */
   --logo-ink: #15336E; --logo-accent: #E04A16;   /* 로고 'Tuto' · 'real' */
-  --nav-bg: #e8f1f3; --danger: #c43d3d; --danger-soft: #fbeaea; --on-danger: #ffffff; --notice: #9a5b00; --radius: 14px;   /* --notice: 다시 해 보자는 부드러운 안내 (91단계) */
+  --danger: #c43d3d; --danger-soft: #fbeaea; --on-danger: #ffffff; --notice: #9a5b00; --radius: 14px;   /* --notice: 다시 해 보자는 부드러운 안내 (91단계) */
   /* 아래쪽 탭 바 (53단계): 반투명 + 흐림, 은은한 위쪽 그림자, 꺼진 탭은 차분한 회색 */
   --nav-glass: rgba(255, 255, 255, 0.88); --nav-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06); --tab-off: #5F6B80;   /* 83단계: 꺼진 탭 대비 (129단계 값 5.4:1) */
   /* 피드백 기다림 고양이: 라이트는 검은 고양이(눈·귀·턱 아이보리), 다크는 흰 고양이(하늘색 눈, 분홍 귀, 베이지 턱) */
@@ -28,7 +28,7 @@
     --cta: #FF7A52; --on-cta: #14182A;
     --hero: #1E2E5C; --on-hero: #FFFFFF; --hero-muted: #B7C3E4; --hero-track: #33467F; --hero-fill: #FFF4E0;
     --logo-ink: #FFF4E0; --logo-accent: #FF7A52;
-    --nav-bg: #0f1c26; --danger: #ef7b7b; --danger-soft: rgba(239, 123, 123, 0.16); --on-danger: #0b141d; --notice: #f0b860; color-scheme: dark; --nav-glass: rgba(18, 27, 51, 0.88); --nav-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35);
+    --danger: #ef7b7b; --danger-soft: rgba(239, 123, 123, 0.16); --on-danger: #0b141d; --notice: #f0b860; color-scheme: dark; --nav-glass: rgba(18, 27, 51, 0.88); --nav-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35);
     --cat: #f2f4f6; --cat-eye: #9fd4f2; --cat-ear: #f4b4c4; --cat-chin: #e2cfa8; --cat-whisker: #8d979f; --cat-tick: #2a3138; --slip-paper: #1b2732; --slip-line: #93a7b6; --slip-pen: #ff7a6b;
     --w-correct: #3f8049; --w-present: #b08a1e; --w-present-ink: #0b141d; --w-absent: #3e4d5a; --w-key: #2a3a47; --w-board: #0e1720; --tab-off: #8E99B3;
   }
@@ -40,7 +40,7 @@
     --cta: #FF7A52; --on-cta: #14182A;
     --hero: #1E2E5C; --on-hero: #FFFFFF; --hero-muted: #B7C3E4; --hero-track: #33467F; --hero-fill: #FFF4E0;
     --logo-ink: #FFF4E0; --logo-accent: #FF7A52;
-  --nav-bg: #0f1c26; --danger: #ef7b7b; --danger-soft: rgba(239, 123, 123, 0.16); --on-danger: #0b141d; --notice: #f0b860; color-scheme: dark; --nav-glass: rgba(18, 27, 51, 0.88); --nav-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35);
+  --danger: #ef7b7b; --danger-soft: rgba(239, 123, 123, 0.16); --on-danger: #0b141d; --notice: #f0b860; color-scheme: dark; --nav-glass: rgba(18, 27, 51, 0.88); --nav-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35);
   --cat: #f2f4f6; --cat-eye: #9fd4f2; --cat-ear: #f4b4c4; --cat-chin: #e2cfa8; --cat-whisker: #8d979f; --cat-tick: #2a3138; --slip-paper: #1b2732; --slip-line: #93a7b6; --slip-pen: #ff7a6b;
     --w-correct: #3f8049; --w-present: #b08a1e; --w-present-ink: #0b141d; --w-absent: #3e4d5a; --w-key: #2a3a47; --w-board: #0e1720; --tab-off: #8E99B3;
 }
