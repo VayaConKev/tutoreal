@@ -1908,7 +1908,7 @@ function withMicIntro(start) {
 function confirmLogout() {
   showModal('', '코드를 바꿀까요?', '이 휴대폰에서 로그아웃되고, 접속 코드를 다시 입력해야 해요. 내 기록은 그대로 남아요.', [
     { label: '아니요', cls: 'secondary', onClick: closeModal },
-    { label: '코드 바꾸기', cls: 'primary', onClick: () => { closeModal(); logout(); } }
+    { label: '코드 바꾸기', cls: 'primary confirm', onClick: () => { closeModal(); logout(); } }
   ]);
 }
 
@@ -1916,12 +1916,12 @@ function confirmAvatar(id) {
   if (id === me.avatar) return;   // 지금 캐릭터를 다시 누름
   avatarModal(id, id ? '이 캐릭터로 바꿀까요?' : '이니셜로 바꿀까요?', '다른 기기에서도 같은 캐릭터가 보여요.', [
     { label: '아니요', cls: 'secondary', onClick: closeAvatarModal },
-    { label: '예, 바꿀게요', cls: 'primary', onClick: () => saveAvatar(id) }
+    { label: '예, 바꿀게요', cls: 'primary confirm', onClick: () => saveAvatar(id) }
   ]);
 }
 
 async function saveAvatar(id) {
-  avatarModal(id, '바꾸는 중…', '잠시만 기다려 주세요.', [{ label: '저장 중…', cls: 'primary', disabled: true, onClick() {} }]);
+  avatarModal(id, '바꾸는 중…', '잠시만 기다려 주세요.', [{ label: '저장 중…', cls: 'primary confirm', disabled: true, onClick() {} }]);
   try {
     await setAvatar(loadCode(), id);
     me.avatar = id;
@@ -1934,7 +1934,7 @@ async function saveAvatar(id) {
     console.warn(err);
     avatarModal(id, '바꾸지 못했어요', errorText(err), [
       { label: '닫기', cls: 'secondary', onClick: closeAvatarModal },
-      { label: '다시 시도', cls: 'primary', onClick: () => saveAvatar(id) }
+      { label: '다시 시도', cls: 'primary confirm', onClick: () => saveAvatar(id) }
     ]);
   }
 }
