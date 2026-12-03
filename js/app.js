@@ -2861,15 +2861,33 @@ if ('speechSynthesis' in window) {
   loadVoices();
   if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', loadVoices);
 }
-/** lang(예: ja-JP)에 맞는 음성. 같은 언어·지역 → 같은 언어(다른 지역) 순서로 찾고, 없으면 null. */
+/* 138단계: 영어는 Samantha로 정한다. 아이폰 목록의 '첫 번째 미국 영어 음성'은 기기마다 달랐고 어색했다.
+   Samantha는 모든 아이폰에 기본으로 있다. 학생이 설정에서 고음질(Premium)·향상된(Enhanced) 버전을 내려받았으면 그것부터.
+   Samantha가 없는 기기(안드로이드 등)는 예전처럼 고르되, 장난스러운 음성(Novelty)·Eloquence·옛 로봇 음성은 고르지 않는다. */
+const PREFERRED_VOICE = { 'en-us': 'Samantha' };
+const ODD_VOICES = ['albert', 'bad news', 'bahh', 'bells', 'boing', 'bubbles', 'cellos', 'good news', 'jester', 'organ', 'superstar', 'trinoids',
+  'whisper', 'wobble', 'zarvox', 'eddy', 'flo', 'grandma', 'grandpa', 'reed', 'rocko', 'sandy', 'shelley', 'fred', 'junior', 'ralph', 'kathy'];
+const voiceName = (v) => String(v.name || '').toLowerCase();
+const voiceUri = (v) => String(v.voiceURI || '').toLowerCase();
+const oddVoice = (v) => ODD_VOICES.includes(voiceName(v).replace(/\s*\(.*\)$/, '')) || /eloquence|novelty/.test(voiceUri(v));
+/** 음질 순위: Premium 2 · Enhanced 1 · 기본 0 (이름의 '(Premium)'·'(Enhanced)' 또는 음성 주소의 premium·enhanced) */
+const voiceGrade = (v) => (/premium/.test(voiceName(v) + voiceUri(v)) ? 2 : /enhanced/.test(voiceName(v) + voiceUri(v)) ? 1 : 0);
+/** lang(예: ja-JP)에 맞는 음성. 정해 둔 음성(영어 Samantha, 좋은 음질부터) → 같은 언어·지역 → 같은 언어(다른 지역) 순서, 없으면 null. */
 function pickVoice(lang) {
   if (!ttsVoices.length) loadVoices();
   const norm = (l) => String(l || '').replace('_', '-').toLowerCase();
   const want = lang.toLowerCase();
   const base = want.split('-')[0];
-  return ttsVoices.find((v) => norm(v.lang) === want && v.localService)
-    || ttsVoices.find((v) => norm(v.lang) === want)
-    || ttsVoices.find((v) => norm(v.lang).startsWith(base + '-'))
+  const fav = PREFERRED_VOICE[want];
+  if (fav) {
+    const f = fav.toLowerCase();
+    const mine = ttsVoices.filter((v) => norm(v.lang) === want && (voiceName(v) === f || voiceName(v).startsWith(f + ' ') || voiceUri(v).endsWith('.' + f)));
+    if (mine.length) return mine.sort((a, b) => voiceGrade(b) - voiceGrade(a))[0];
+  }
+  const ok = ttsVoices.filter((v) => !oddVoice(v));
+  return ok.find((v) => norm(v.lang) === want && v.localService)
+    || ok.find((v) => norm(v.lang) === want)
+    || ok.find((v) => norm(v.lang).startsWith(base + '-'))
     || null;
 }
 
