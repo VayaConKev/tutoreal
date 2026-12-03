@@ -1,21 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
-  <!-- Tutoreal 앱 아이콘 (최종 후보 1: T 필라멘트, 하루 5분). 바탕은 정사각형 그대로 둔다: 아이폰과 안드로이드가 모서리를 알아서 둥글게 자른다. -->
-  <rect width="100" height="100" fill="#15336E"/>
-  <g fill="#F5B83D">
-    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" fill="#FF6A3D"/>
-    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(30 50 50)" fill="#FF6A3D"/>
-    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" transform="rotate(60 50 50)"/>
-    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(90 50 50)"/>
-    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" transform="rotate(120 50 50)"/>
-    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(150 50 50)"/>
-    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(210 50 50)"/>
-    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" transform="rotate(240 50 50)"/>
-    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(270 50 50)"/>
-    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" transform="rotate(300 50 50)"/>
-    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(330 50 50)"/>
+  <!-- Tutoreal 앱 아이콘 (T 필라멘트, 하루 5분). v1.53: 평면 → 은은한 깊이 (바탕 빛, 그림자, T 윗면의 빛).
+       웹앱(홈 화면에 추가) 아이콘에는 아이폰이 Liquid Glass 효과를 넣어 주지 않아 그림 안에 직접 그렸다. 자세한 것은 docs/design/ICON-NOTES.md
+       바탕은 정사각형 그대로 둔다: 아이폰과 안드로이드가 모서리를 알아서 둥글게 자른다. -->
+  <defs>
+    <!-- 바탕: 왼쪽 위가 밝고 오른쪽 아래가 어두운 남색 (빛이 왼쪽 위에서 오는 느낌) -->
+    <radialGradient id="bg" cx="32%" cy="22%" r="95%"><stop offset="0" stop-color="#2A4E9A"/><stop offset=".55" stop-color="#15336E"/><stop offset="1" stop-color="#0C1F48"/></radialGradient>
+    <!-- 위쪽 절반에 아주 옅은 흰 빛 -->
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset=".5" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+    <!-- T 앞면: 위는 흰색에 가깝고 아래로 갈수록 크림 -->
+    <linearGradient id="tFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".35" stop-color="#FFF4E0"/><stop offset="1" stop-color="#F3DFC0"/></linearGradient>
+    <!-- 빛줄기: 금색·다홍을 위는 밝게, 아래는 진하게 -->
+    <linearGradient id="rayG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD27A"/><stop offset="1" stop-color="#E9A226"/></linearGradient>
+    <linearGradient id="rayO" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8A62"/><stop offset="1" stop-color="#F0552A"/></linearGradient>
+    <!-- 빛줄기 아래 그림자 -->
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="2.2"/><feComponentTransfer><feFuncA type="linear" slope=".5"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <!-- T 아래 그림자를 흐리게 -->
+    <filter id="blur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.4"/></filter>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+  <rect width="100" height="50" fill="url(#sheen)"/>
+  <g filter="url(#drop)">
+    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" fill="url(#rayO)"/>
+    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(30 50 50)" fill="url(#rayO)"/>
+    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" transform="rotate(60 50 50)" fill="url(#rayG)"/>
+    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(90 50 50)" fill="url(#rayG)"/>
+    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" transform="rotate(120 50 50)" fill="url(#rayG)"/>
+    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(150 50 50)" fill="url(#rayG)"/>
+    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(210 50 50)" fill="url(#rayG)"/>
+    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" transform="rotate(240 50 50)" fill="url(#rayG)"/>
+    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(270 50 50)" fill="url(#rayG)"/>
+    <rect x="47.75" y="13" width="4.5" height="17" rx="2.25" transform="rotate(300 50 50)" fill="url(#rayG)"/>
+    <rect x="47.75" y="18" width="4.5" height="12" rx="2.25" transform="rotate(330 50 50)" fill="url(#rayG)"/>
   </g>
-  <g fill="#FFF4E0">
-    <rect x="37" y="46.5" width="26" height="7" rx="3.5"/>
-    <rect x="46.5" y="46.5" width="7" height="40.5" rx="3.5"/>
-  </g>
+  <!-- T: 아래 그림자 → 앞면 → 윗면의 빛 한 줄 -->
+  <g filter="url(#blur)" fill="#061230" opacity=".45" transform="translate(0 2.4)"><rect x="37" y="46.5" width="26" height="7" rx="3.5"/><rect x="46.5" y="46.5" width="7" height="40.5" rx="3.5"/></g>
+  <g fill="url(#tFace)"><rect x="37" y="46.5" width="26" height="7" rx="3.5"/><rect x="46.5" y="46.5" width="7" height="40.5" rx="3.5"/></g>
+  <rect x="38.2" y="47.3" width="23.6" height="1.6" rx=".8" fill="#FFFFFF" opacity=".7"/>
 </svg>
