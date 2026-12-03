@@ -1,6 +1,6 @@
 // 화면 전환과 전체 흐름을 담당한다.
 import { APP_VERSION } from './config.js';
-import { getChapters, login, startTalk, endTalk, getFeedback, shareTalk, getSummary, checkPronunciation, setAvatar, getGloss, getStudentTalks, explainWord } from './api.js';
+import { getChapters, login, startTalk, endTalk, getFeedback, shareTalk, getSummary, checkPronunciation, setAvatar, getGloss, getStudentTalks, explainWord, getAudio } from './api.js';
 import { LiveSession } from './live.js';
 import { Recorder } from './recorder.js';
 import { WAIT_CAT_SVG } from './wait-cat.js';
@@ -511,6 +511,7 @@ function openChapter(id) {
   // 접기 줄 이름 (v1.37): 안에 무엇이 있는지 그대로. 체크리스트가 있는 챕터는 체크리스트까지
   $('#detail-more-label').textContent = list.length ? '목표·단어·체크리스트 보기' : '목표·핵심 단어 보기';
   currentChapter = c;
+  queueAudio(chapterAudioTexts(c));   // 140단계: 이 챕터의 AI 음성을 미리 받아 둔다
   $('#detail-checklist').innerHTML = list.map((item) => `<li>
     <span class="ck-ko">${escapeHtml(item.text)}${checklistTags(item)}</span>
     ${checklistTarget(item)}</li>`).join('');
@@ -750,6 +751,8 @@ async function loadChapters() {
     classChapterId = cur;
     dailyWord = dw;
     renderWordCard();
+    // 140단계: 오늘의 단어와 문장의 AI 음성을 미리 받아 둔다
+    if (dw) queueAudio([dw.word].concat(dw.sentences || (dw.sentence ? [dw.sentence] : [])));
     setVersion(server);
     renderList();
   } catch (err) {
@@ -2479,7 +2482,7 @@ function sayText(d, lp) {
 
 /** 137단계: 다른 문장으로 옮겨 간다 (‹ › · 문장 목록). 녹음·읽기는 멈추고, 그 문장은 처음 상태로. 건너뛴 문장은 완료가 아니다 */
 function goDrill(i) {
-  if (window.speechSynthesis) speechSynthesis.cancel();
+  stopSpeech();
   cancelRecording();
   drill.pos = Math.max(0, i);
   drill.revealed = false;
@@ -2500,7 +2503,7 @@ function renderDrillNav(groupName, label, canPrev, canNext) {
   $('#drill-prev').addEventListener('click', () => goDrill(Math.min(drill.pos, drill.total) - 1));
   $('#drill-next').addEventListener('click', () => goDrill(drill.pos + 1));
   $('#drill-pick').addEventListener('click', () => {
-    if (window.speechSynthesis) speechSynthesis.cancel();
+    stopSpeech();
     if (drill.phase !== 'idle') cancelRecording();
     drill.listOpen = !drill.listOpen;
     renderDrill();
@@ -2538,7 +2541,7 @@ function renderDrillGroups(lp) {
   }).join('');
   box.querySelectorAll('.group-chip').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.group === drill.group) return;
-    if (window.speechSynthesis) speechSynthesis.cancel();
+    stopSpeech();
     drill.group = b.dataset.group;
     startDrill();
   }));
@@ -2731,7 +2734,7 @@ function renderDrill() {
     const next = `<button class="${heard ? 'primary' : 'secondary'}" id="read-next">따라 읽었어요</button>`;
     const listen = `<button class="${heard ? 'secondary' : 'primary'}" id="drill-listen">${SPEAKER_ICON}${heard ? '다시 듣기' : '듣기'}</button>`;
     actions.innerHTML = heard ? next + listen : listen + next;
-    $('#read-next').addEventListener('click', () => { if (window.speechSynthesis) speechSynthesis.cancel(); markDrillDone(d); drill.pos++; renderDrill(); });
+    $('#read-next').addEventListener('click', () => { stopSpeech(); markDrillDone(d); drill.pos++; renderDrill(); });
     $('#drill-listen').addEventListener('click', () => {
       speak(plainSentence(d.sentence));
       if (!heard) { drill.listened = d; renderDrill(); }
@@ -2782,7 +2785,7 @@ function renderDrill() {
 
 /* 발음 코칭: 녹음 → 서버 → AI 코칭. 소리는 저장하지 않는다. */
 async function startCoach() {
-  if (window.speechSynthesis) speechSynthesis.cancel();
+  stopSpeech();
   drill.coachError = '';
   drill.coach = null;   // 114단계: 다시 말할 때 지난 결과를 지운다 (남아 있으면 지금 녹음 중인지 헷갈림)
   const rec = new Recorder();
@@ -2891,9 +2894,19 @@ function pickVoice(lang) {
     || null;
 }
 
-/** 휴대폰 음성으로 읽어 준다 (무료, 인터넷 불필요). 읽기 시작한 말(끝났을 때 알림용)을 돌려준다. 음성 기능이 없으면 null. */
+/** 읽어 준다 (140단계): 영어는 미리 받아 둔 AI 음성 파일이 있으면 그것을, 없으면 휴대폰 음성으로.
+    읽기 시작한 말(onend·onerror로 끝을 알림)을 돌려준다. 둘 다 못 하면 null. */
 function speak(text, course = courseNow()) {
+  if (course === 'en') {
+    const h = playAudioFile(text, course);
+    if (h) return h;
+  }
+  return speakTts(text, course);
+}
+/** 휴대폰 음성으로 읽어 준다 (무료, 인터넷 불필요). */
+function speakTts(text, course = courseNow()) {
   if (!('speechSynthesis' in window)) return null;
+  if (audioEl) audioEl.pause();
   const u = new SpeechSynthesisUtterance(text);
   // 일본어 과정은 휴대폰의 일본어 음성으로 조금 더 천천히
   u.lang = course === 'ja' ? 'ja-JP' : 'en-US';
@@ -2909,7 +2922,122 @@ function speak(text, course = courseNow()) {
   }
   return u;
 }
-const SPEAKER_ICON = '<svg class="say-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+/** 읽기를 멈춘다: 휴대폰 음성과 AI 음성 파일 둘 다 (140단계) */
+function stopSpeech() {
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  if (audioEl) audioEl.pause();
+}
+
+/* ── AI 음성 파일 (140단계, 의도 문서 intent/2026-12-03-ai-voice.md) ──
+   선생님이 시트 메뉴 '음성 만들기'로 만든 음성(서버 v0.73 'audio')을 영어 과정에서 쓴다.
+   챕터를 열면 그 챕터의 문장·핵심 단어, 홈에서는 오늘의 단어를 6개씩 미리 받아 휴대폰(Cache Storage)에 저장한다.
+   아이폰은 누르는 순간에 재생해야 소리가 나므로, 누를 때는 이미 받아 둔 것만 튼다. 아직 없으면 그때는 휴대폰 음성으로 읽고 받아 둔다.
+   목소리가 바뀌면(서버 voice) 저장한 음성을 지운다. 서버가 없거나 예전 서버면 이번 접속 동안 끄고 휴대폰 음성만 쓴다. */
+const AUDIO_CACHE = 'tutoreal-audio';
+const AUDIO_VOICE_KEY = 'tutoreal.audioVoice';
+const AUDIO_BATCH = 6;   // 서버가 한 번에 주는 수
+const audioNorm = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+const audioReady = new Map();    // 글 → 재생할 주소(blob URL)
+const audioMissing = new Set();  // 서버에 음성이 없는 글 (이번 접속 동안 다시 묻지 않는다)
+const audioPending = new Set();  // 받는 중이거나 줄 선 글
+let audioQueue = [];
+let audioBusy = false;
+let audioOff = false;       // 예전 서버·오류: 이번 접속 동안 끔
+let audioChecked = false;   // 이번 접속에서 서버에 목소리를 한 번 물어봤나
+let audioEl = null;
+const audioKey = (voice, t) => new URL(`__audio/${encodeURIComponent(voice)}/${encodeURIComponent(t)}`, location.href).href;
+function audioVoice() { try { return localStorage.getItem(AUDIO_VOICE_KEY) || ''; } catch { return ''; } }
+async function audioStore() { try { return 'caches' in window ? await caches.open(AUDIO_CACHE) : null; } catch { return null; } }
+function b64Blob(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: 'audio/wav' });
+}
+/** 글 목록을 미리 받는다 (영어). 이미 있거나 없다고 들은 글은 건너뛴다 */
+function queueAudio(texts) {
+  if (audioOff || !loadCode()) return;
+  (texts || []).map(audioNorm).forEach((t) => {
+    if (t && t.length <= 300 && !audioReady.has(t) && !audioMissing.has(t) && !audioPending.has(t)) { audioPending.add(t); audioQueue.push(t); }
+  });
+  if (!audioChecked && !audioQueue.length && !audioBusy) audioQueue.push('');   // 모두 저장돼 있어도 한 번은 목소리가 바뀌었는지 묻는다
+  runAudioQueue();
+}
+async function runAudioQueue() {
+  if (audioBusy || audioOff) return;
+  audioBusy = true;
+  try {
+    while (audioQueue.length && !audioOff) {
+      const store = await audioStore();
+      let batch = audioQueue.splice(0, AUDIO_BATCH).filter(Boolean);
+      // 휴대폰에 저장한 것부터 (지난번 목소리로)
+      const voice = audioVoice();
+      if (store && voice) {
+        const left = [];
+        for (const t of batch) {
+          const hit = await store.match(audioKey(voice, t)).catch(() => null);
+          if (hit) { audioReady.set(t, URL.createObjectURL(await hit.blob())); audioPending.delete(t); } else left.push(t);
+        }
+        batch = left;
+      }
+      if (!batch.length && audioChecked) continue;
+      const { audio, voice: now } = await getAudio(loadCode(), batch);
+      audioChecked = true;
+      if (now !== voice) {
+        // 목소리가 바뀌었다: 예전 목소리로 저장한 음성을 지우고, 이미 꺼낸 것도 다시 받는다
+        try { localStorage.setItem(AUDIO_VOICE_KEY, now); } catch { /* 괜찮음 */ }
+        if ('caches' in window) await caches.delete(AUDIO_CACHE).catch(() => {});
+        audioReady.forEach((url) => URL.revokeObjectURL(url));
+        const again = [...audioReady.keys()];
+        audioReady.clear();
+        again.forEach((t) => { audioPending.add(t); audioQueue.push(t); });
+      }
+      const fresh = await audioStore();
+      for (const t of batch) {
+        audioPending.delete(t);
+        const b64 = audio[t];
+        if (!b64) { audioMissing.add(t); continue; }
+        const blob = b64Blob(b64);
+        audioReady.set(t, URL.createObjectURL(blob));
+        if (fresh && now) await fresh.put(audioKey(now, t), new Response(blob, { headers: { 'Content-Type': 'audio/wav' } })).catch(() => {});
+      }
+    }
+  } catch (err) {
+    console.warn('AI 음성을 받지 못함 — 이번 접속은 휴대폰 음성으로', err);
+    audioOff = true;
+    audioQueue.forEach((t) => audioPending.delete(t));
+    audioQueue = [];
+  } finally {
+    audioBusy = false;
+  }
+}
+/** 받아 둔 음성이 있으면 바로 튼다 (누르는 순간). 없으면 받아 두고 null → 휴대폰 음성. 재생이 막히면 휴대폰 음성으로 */
+function playAudioFile(text, course) {
+  const t = audioNorm(text);
+  const url = audioReady.get(t);
+  if (!url) { queueAudio([t]); return null; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  if (!audioEl) audioEl = new Audio();
+  const h = { onend: null, onerror: null, file: true };
+  audioEl.onended = () => { if (h.onend) h.onend(); };
+  audioEl.onerror = () => { if (h.onerror) h.onerror(); };
+  audioEl.src = url;
+  const p = audioEl.play();
+  if (p && p.catch) {
+    p.catch(() => {
+      const u = speakTts(text, course);
+      if (u) { u.onend = () => { if (h.onend) h.onend(); }; u.onerror = () => { if (h.onerror) h.onerror(); }; }
+    });
+  }
+  return h;
+}
+/** 챕터의 문장(대괄호 뺀 것)과 핵심 단어 (영어 챕터만) */
+function chapterAudioTexts(c) {
+  if (!c || (c.course || 'en') !== 'en') return [];
+  return (c.keywords || []).concat((c.drills || []).map((d) => plainSentence(d.sentence)));
+}
+
+const SPEAKER_ICON = '<svg class="say-icon\" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 
 /** 문장 연습 진행 막대 (56단계): 0~1. '1 / 5' 아래에 보인다. */
 function setDrillProgress(ratio) {
@@ -3177,10 +3305,10 @@ document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () 
 $('#greet-avatar').addEventListener('click', openAvatarPicker);
 $('#drill-open').addEventListener('click', openDrill);
 document.querySelectorAll('.diff-tab').forEach((b) => b.addEventListener('click', () => setDifficulty(b.dataset.diff)));
-$('#drill-back').addEventListener('click', () => { if (window.speechSynthesis) speechSynthesis.cancel(); cancelRecording(); show('detail'); });
+$('#drill-back').addEventListener('click', () => { stopSpeech(); cancelRecording(); show('detail'); });
 document.querySelectorAll('#drill-levels .level').forEach((b) => b.addEventListener('click', () => {
   cancelRecording();
-  if (window.speechSynthesis) speechSynthesis.cancel();
+  stopSpeech();
   drill.level = b.dataset.level;
   if (lpOn()) { startDrill(); return; }   // 켜졌으면 단계를 바꾸면 그 묶음을 처음부터 (따라 읽기는 시트 순서, 나머지는 어려웠던 문장 먼저)
   drill.revealed = false;

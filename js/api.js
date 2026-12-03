@@ -109,6 +109,13 @@ export async function setAvatar(code, avatar) {
   await postServer('set_avatar', { code, avatar });
 }
 
+// AI 음성 파일 (140단계, 서버 v0.73): 글 목록(6개까지)의 음성을 base64 WAV로. 없는 글은 null. voice: 지금 목소리 (바뀌면 휴대폰에 저장한 음성을 지운다)
+// 예전 서버는 UNKNOWN_ACTION → 부르는 쪽이 이번 접속 동안 끈다
+export async function getAudio(code, texts) {
+  const data = await postServer('audio', { code, texts }, 30000);
+  return { audio: data.audio || {}, voice: String(data.voice || '') };
+}
+
 // 대화가 끝났음을 알린다 (사용 시간 기록). 답은 기다리지 않는다.
 // v0.9의 sendBeacon은 구글 로그인 정보(쿠키)를 함께 보내 기록이 남지 않았다 → 다른 요청과 같은 방식 + keepalive.
 // aiAudioSec: 앱이 받은 AI 목소리 길이(초) — 예상 비용 계산에 쓴다.
