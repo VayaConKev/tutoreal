@@ -3028,6 +3028,34 @@ function testAudio() {
 }
 
 /**
+ * 편집기에서 실행: settings tts_voice에 적은 말(예: Veda)이 들어간 목소리를 Gemini 목소리 목록(기본 30개 + 확장 목록)에서 찾아
+ * 실행 기록에 보여 준다. 확장 목록의 목소리는 이름 대신 번호(id)를 tts_voice에 적어야 할 수 있다 — 찾은 줄의 값을 그대로 복사해 적는다.
+ */
+function findVoice() {
+  const q = String(getSettings_().tts_voice || '').trim().toLowerCase();
+  if (!q) { console.log('settings 탭의 tts_voice에 찾을 목소리 이름(예: Veda)을 적고 실행해 주세요.'); return; }
+  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  const found = [];
+  let token = '', pages = 0;
+  do {
+    const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/voices?pageSize=1000' + (token ? '&pageToken=' + encodeURIComponent(token) : ''),
+      { headers: { 'x-goog-api-key': key }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) { console.log('목소리 목록을 받지 못했어요 (응답 코드 ' + res.getResponseCode() + '): ' + res.getContentText().slice(0, 300)); return; }
+    const body = JSON.parse(res.getContentText());
+    // 응답 안의 배열에서 목소리 하나하나를 찾는다 (칸 이름이 바뀌어도 되게)
+    Object.keys(body).forEach(function (k) {
+      if (!Array.isArray(body[k])) return;
+      body[k].forEach(function (v) { if (JSON.stringify(v).toLowerCase().indexOf(q) >= 0) found.push(v); });
+    });
+    token = body.nextPageToken || body.next_page_token || '';
+    pages++;
+  } while (token && pages < 20);
+  if (!found.length) { console.log('\'' + q + '\'가 들어간 목소리를 찾지 못했어요. 철자를 확인해 주세요.'); return; }
+  console.log('\'' + q + '\'가 들어간 목소리 ' + found.length + '개 (tts_voice에는 name·id 칸 값을 적어요):\n' +
+    found.slice(0, 20).map(function (v) { return JSON.stringify(v); }).join('\n'));
+}
+
+/**
  * 앱 요청 'audio' (139단계): 글 목록(최대 6개)의 음성 파일을 base64 WAV로 준다. 접속 코드를 확인한 사람만.
  * 지금 settings의 목소리·말투로 만든 파일만 쓴다. 없는 글은 null → 앱이 휴대폰 목소리로 읽는다. AI를 부르지 않아 비용이 없다.
  */

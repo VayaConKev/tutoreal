@@ -56,7 +56,7 @@ function makeWorld(codePath) {
     },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ setMimeType: () => ({ body: JSON.parse(s) }) }) },
     UrlFetchApp: { fetch: (url, opts) => {
-      const p = JSON.parse(opts.payload); stats.fetches.push({ url, p });
+      const p = opts && opts.payload ? JSON.parse(opts.payload) : {}; stats.fetches.push({ url, p });
       if (W.fetchHook) { const r = W.fetchHook(url, p); if (r) return resp(r[0], r[1]); }
       if (url.includes('auth_tokens')) return resp(200, { name: 'auth_tokens/fake' });
       const schemaKeys = Object.keys(p.generationConfig.responseSchema.properties);

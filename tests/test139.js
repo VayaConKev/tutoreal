@@ -128,4 +128,17 @@ w.run('testAudio');
 assert.equal(w.tabs.audio.length, rowsBefore, 'testAudio는 audio 탭에 적지 않는다');
 assert.equal(Object.keys(w.drive.files).length, filesBefore + 1, '시험 파일 하나');
 console.log('처음 3번 연달아 실패하면 멈추고, testAudio는 시험 파일만 만든다');
+
+// ⑩ findVoice: tts_voice에 적은 말이 들어간 목소리를 목록(여러 쪽)에서 찾아 실행 기록에
+set('tts_voice', 'Veda');
+w.fetchHook = (url) => {
+  if (!url.includes('/v1beta/voices')) return null;
+  return url.includes('pageToken') ? [200, { voices: [{ name: 'voices/veda-friendly', displayName: 'Veda', style: 'Friendly' }] }]
+    : [200, { voices: [{ name: 'voices/kore', displayName: 'Kore' }], nextPageToken: 'p2' }];
+};
+w.stats.logs.length = 0;
+w.run('findVoice');
+const log = w.stats.logs.join('\n');
+assert(/목소리 1개/.test(log) && log.includes('voices/veda-friendly') && !log.includes('voices/kore'), log);
+console.log('findVoice: 이름이 들어간 목소리만, 다음 쪽까지 찾아 실행 기록에');
 console.log('모든 확인 통과');
