@@ -1244,3 +1244,14 @@
 - Siri 목소리는 웹앱에서 쓸 수 없어 후보가 아니다. 일본어 과정은 예전 규칙 그대로 (장난스러운 음성만 빠짐)
 - 확인: 가짜 음성 목록으로 기본 아이폰 → Samantha, Enhanced를 받은 아이폰 → Samantha (Enhanced), Samantha 없음 → Aaron, 장난스러운 음성만 → 다른 지역 영어, 일본어 → Kyoko. 실제 아이폰 소리는 휴대폰에서 확인
 - 서버는 그대로 (v0.72)
+
+## v1.57 (2026-12-03) · 서버 v0.73
+- 139단계: AI 음성 파일 만들기와 보내기 (의도 문서 intent/2026-12-03-ai-voice.md). 앱 화면은 그대로 (140단계부터 재생)
+- 서버 v0.73: audio 탭 (text · voice · style · file_id · made_at · seconds · cost_usd), settings tts_model(gemini-3.8-flash-tts) · tts_voice(빈칸, 선생님이 고름) · tts_style(또박또박 조금 천천히, 친절한 간호사) · tts_in_usd_per_m 0.5 · tts_out_usd_per_m 9 (2027-01-01부터 1.00 · 18)
+- 시트 메뉴 Tutoreal → '음성 만들기'(makeAudio): 영어 공개·미리 보기 챕터의 켜진 문장(대괄호 뺀 문장)과 핵심 단어, 켜진 오늘의 단어와 문장 중 아직 음성이 없는 글만 Gemini TTS(interactions 요청, WAV 24kHz 모노)로 만들어 드라이브 앱 전용 폴더에 저장하고 audio 탭에 적는다. 같은 글·목소리·말투면 다시 만들지 않는다 (문장을 고치면 그 문장만, 목소리·말투를 바꾸면 전부). 4분 30초가 지나면 멈추고 다시 누르면 이어서. 처음 3개를 연달아 실패하면 멈춤. 남은 예산이 모자라면 만들지 않음
+- 드라이브 폴더 번호는 스크립트 속성 AUDIO_FOLDER_ID에만 (시트·저장소에 적지 않음). 파일은 공개 링크로 열지 않는다
+- 앱 요청 'audio' {code, texts}: 접속 코드 확인 뒤, 지금 목소리·말투로 만든 파일을 base64 WAV로 (한 번에 6개까지, 없는 글은 null → 앱이 휴대폰 목소리로). AI를 부르지 않아 비용 없음
+- 만든 비용은 이번 달 예산 계산(monthSpent_)에 더한다
+- 편집기 testAudio(): 지금 목소리로 예문 하나를 'tts-test-(목소리).wav'로 저장 (목소리 고를 때, audio 탭·예산에는 안 들어감)
+- 시험: tests/test139.js (setup, 목소리 빈칸, 만들 글 범위, 요청 모양, 다시 누르기·문장 고침·목소리 바꿈, 예산, 앱 요청, 실패·멈춤, testAudio). test102는 139단계 설정 줄을 허용하도록 고침. tests/fakesheet.js에 가짜 드라이브와 base64를 더함
+- 배포: Code.gs 붙여 넣기 → 저장 → 새 버전 배포 → setup() 실행 (드라이브 권한을 한 번 새로 허용) → 시트를 새로 열면 메뉴에 '음성 만들기'

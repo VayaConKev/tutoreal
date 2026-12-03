@@ -114,7 +114,7 @@
  * 이 코드와 로그에는 절대 키를 적거나 출력하지 않는다.
  */
 
-const SERVER_VERSION = 'v0.72';
+const SERVER_VERSION = 'v0.73';
 
 // 탭 이름과 칸 이름. 앱 코드가 이 이름으로 데이터를 찾으므로 바꾸지 않는다 (추가는 가능).
 const SCHEMA = {
@@ -156,7 +156,11 @@ const SCHEMA = {
   //   meaning(한국어 뜻)은 힌트로 쓰지 않고 다 푼 뒤에만 보인다. 이미 쓰던 시트에는 setup이 맨 오른쪽에 칸을 더한다.
   words:          ['order', 'word', 'meaning', 'sentence', 'course', 'active', 'hint'],
   // 오늘의 단어 설명하기 기록 (87단계): 학생이 쓴 문장과 피드백은 휴대폰에만 남고 여기에는 남기지 않는다. 하루 횟수 한도와 월 예산 계산에 쓴다.
-  word_checks:    ['at', 'student_id', 'word_no', 'overall', 'cost_usd']
+  word_checks:    ['at', 'student_id', 'word_no', 'overall', 'cost_usd'],
+  // AI 음성 파일 (139단계): 메뉴 '음성 만들기'가 만든 음성 목록. text는 읽을 글 그대로(대괄호 없는 문장, 핵심 단어, 오늘의 단어·문장),
+  // voice·style은 만들 때의 settings tts_voice·tts_style. 셋이 모두 같아야 그 파일을 쓴다 (글을 고치거나 목소리를 바꾸면 새로 만든다).
+  // file_id는 구글 드라이브 파일 번호 (공개 링크로 열지 않는다). seconds는 음성 길이, cost_usd는 만든 비용 (월 예산에 더함)
+  audio:          ['text', 'voice', 'style', 'file_id', 'made_at', 'seconds', 'cost_usd']
 };
 
 const PATIENT_PROMPT_V1 = [
@@ -425,6 +429,11 @@ const SEED = {
     ['daily_word_start', '2026-10-22', '오늘의 단어 #1 날짜 (yyyy-mm-dd). 이 날부터 words 탭의 order 순서대로 하루에 한 단어 (한국 시간 자정에 바뀜, 끝까지 가면 처음부터). 비우면 오늘의 단어를 보여 주지 않음'],
     ['learning_path_published', 'preview', '학습 단계 유도(문장 연습 3단계 → AI 대화 3단계 흐름)를 누구에게 보일지: preview(선생님·테스터만, students 탭 role이 teacher·tester), TRUE(모든 학생), FALSE(아무에게도). 챕터의 published와 같은 뜻'],
     ['current_chapter', '', '지금 수업 중인 챕터의 chapter_id (예: ci01). 학습 기록이 없는 학생의 홈 카드가 이 챕터의 1단계를 가리킨다. 과정마다 다르면 쉼표로 여러 개 (예: ci01, ja01) — 그 학생에게 보이는 첫 챕터를 쓴다. 비우면 Beginner 첫 장'],
+    ['tts_model', 'gemini-3.8-flash-tts', 'AI 음성 파일을 만드는 모델 (139단계, 메뉴 \'음성 만들기\'). 2026-09-22 정식 모델. 더 싼 모델: gemini-3.8-flash-lite-tts'],
+    ['tts_voice', '', 'AI 음성 파일의 목소리 이름 (Gemini 기본 목소리, 예: Achird · Sulafat · Vindemiatrix · Kore). 비우면 만들지 않는다. 바꾸면 모든 음성을 다시 만든다'],
+    ['tts_style', 'Speak clearly and a little slowly, like a kind nurse talking to a patient.', 'AI 음성 파일의 말투 안내 (영어 한 줄). 바꾸면 모든 음성을 다시 만든다'],
+    ['tts_in_usd_per_m', 0.5, 'AI 음성 만들기 글자 입력 요금 (100만 토큰당 달러, 2026-12 기준). 2027-01-01부터 1.00'],
+    ['tts_out_usd_per_m', 9, 'AI 음성 만들기 음성 출력 요금 (100만 토큰당 달러, 음성 1초 = 25토큰). 2027-01-01부터 18'],
     ['slip_legend', SLIP_LEGEND_DEFAULT, '검사 결과 슬립 아래에 보이는 결과 약어 풀이 (· 로 구분, \'약어 뜻\'). 챕터마다 그 챕터 슬립에 나오는 약어만 보인다. 비우면 보이지 않음 (실전처럼 글자만)']
   ],
   // 오늘의 단어 예시 (67단계): 수업 단어와 일상 단어를 섞었다. Kevin이 시트에서 고치고 아래에 더 붙인다.
@@ -894,6 +903,9 @@ function handlePost_(body) {
     }
     if (body.action === 'set_avatar') {
       return json_(setAvatar_(body.code, String(body.avatar || '')));
+    }
+    if (body.action === 'audio') {
+      return json_(audioFor_(body.code, body.texts));
     }
     if (body.action === 'end') {
       return json_(endSession_(body.code, String(body.session_id || ''), body.duration_sec, String(body.end_reason || ''), body.ai_audio_sec));
@@ -2141,6 +2153,10 @@ function monthSpent_(r) {
       if (p.at instanceof Date && Utilities.formatDate(p.at, tz, 'yyyy-MM') === month) total += Number(p.cost_usd) || 0;
     });
   });
+  // AI 음성 만들기 비용 (139단계)
+  readTable_('audio').forEach(function (a) {
+    if (a.made_at instanceof Date && Utilities.formatDate(a.made_at, tz, 'yyyy-MM') === month) total += Number(a.cost_usd) || 0;
+  });
   return total;
 }
 
@@ -2171,6 +2187,7 @@ function budgetReport() {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Tutoreal')
     .addItem('요약 새로고침', 'refreshSummary')
+    .addItem('음성 만들기', 'makeAudio')   // 139단계
     .addToUi();
 }
 
@@ -2828,4 +2845,214 @@ function setAvatar_(code, avatar) {
     }
   }
   return { ok: false, error: 'NO_STUDENT' };
+}
+
+
+/* ───────────────────────── 139단계: AI 음성 파일 ───────────────────────── */
+// 휴대폰 읽기 목소리는 기기마다 달라서(안드로이드에는 Samantha가 없다), 읽을 글을 미리 AI 음성 파일로 만들어 드라이브에 둔다.
+// 선생님이 시트 메뉴 '음성 만들기'를 누르면 아직 없는 글만 만든다. 앱은 'audio' 요청으로 받아 휴대폰에 저장하고, 없으면 휴대폰 목소리로 읽는다.
+// 의도 문서: intent/2026-12-03-ai-voice.md
+
+const AUDIO_MAX_PER_REQUEST = 6;      // 앱이 한 번에 받을 수 있는 음성 수 (응답이 너무 커지지 않게, 3초 음성 하나가 약 200KB)
+const AUDIO_MAX_CHARS = 300;          // 음성으로 만들 글 한 개의 최대 길이
+const AUDIO_RUN_LIMIT_MS = 4.5 * 60 * 1000;   // Apps Script 한 번 실행은 6분까지 → 4분 30초가 지나면 멈추고 다음에 이어서
+const AUDIO_FOLDER_PROP = 'AUDIO_FOLDER_ID';  // 음성 폴더 번호는 스크립트 속성에만 (저장소·시트에 적지 않는다)
+
+/** 같은 글인지 비교할 모양: 앞뒤 공백을 빼고, 공백 여러 개를 하나로 */
+function audioText_(t) {
+  return String(t || '').replace(/\s+/g, ' ').trim();
+}
+
+/** 음성으로 만들 글 목록 (영어 과정만): 공개·미리 보기 챕터의 켜진 문장(대괄호 뺀 문장)과 핵심 단어, 켜진 오늘의 단어와 그 문장 */
+function audioTexts_() {
+  const out = [];
+  const add = function (t) { t = audioText_(t); if (t && t.length <= AUDIO_MAX_CHARS && out.indexOf(t) < 0) out.push(t); };
+  const chapters = readTable_('chapters').filter(function (c) {
+    return courseOf_(c) === 'en' && (isTrue_(c.published) || isPreview_(c));
+  });
+  const ids = chapters.map(function (c) { return String(c.chapter_id); });
+  chapters.forEach(function (c) { String(c.keywords || '').split(',').forEach(add); });
+  readTable_('drills')
+    .filter(function (d) { return isTrue_(d.active) && ids.indexOf(String(d.chapter_id)) >= 0; })
+    .forEach(function (d) { add(String(d.sentence || '').replace(/\[([^\]]+)\]/g, '$1')); });
+  dailyWordList_().forEach(function (w) { add(w.word); w.sentences.forEach(add); });
+  return out;
+}
+
+/** 음성 파일을 둘 드라이브 폴더. 처음 한 번 만들고 번호를 스크립트 속성에 기억한다 */
+function audioFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty(AUDIO_FOLDER_PROP);
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (err) { /* 지워졌으면 새로 만든다 */ }
+  }
+  const folder = DriveApp.createFolder('Tutoreal 음성 (앱 전용, 지우지 마세요)');
+  props.setProperty(AUDIO_FOLDER_PROP, folder.getId());
+  return folder;
+}
+
+/** 응답 JSON 어디에 있든 type이 audio이고 data가 있는 마지막 조각의 data (interactions 응답: steps[].content[]) */
+function findAudioData_(node) {
+  let found = '';
+  const walk = function (v) {
+    if (!v || typeof v !== 'object') return;
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (String(v.type || '').toLowerCase() === 'audio' && typeof v.data === 'string' && v.data) found = v.data;
+    Object.keys(v).forEach(function (k) { if (k !== 'data') walk(v[k]); });
+  };
+  walk(node);
+  return found;
+}
+
+/** WAV 바이트의 길이(초): 머리의 sample rate·채널·비트와 data 크기로 계산. 머리가 이상하면 24kHz 모노 16비트로 본다 */
+function wavSeconds_(bytes) {
+  const u = function (i, n) { let x = 0; for (let k = n - 1; k >= 0; k--) x = x * 256 + ((bytes[i + k] + 256) % 256); return x; };
+  let rate = 24000, channels = 1, bits = 16, dataLen = Math.max(0, bytes.length - 44);
+  if (bytes.length > 44 && String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === 'RIFF') {
+    for (let i = 12; i + 8 <= bytes.length;) {
+      const id = String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
+      const size = u(i + 4, 4);
+      if (id === 'fmt ') { channels = u(i + 10, 2) || 1; rate = u(i + 12, 4) || 24000; bits = u(i + 22, 2) || 16; }
+      if (id === 'data') { dataLen = Math.min(size, bytes.length - i - 8); break; }
+      i += 8 + size + (size % 2);
+    }
+  }
+  return Math.round(dataLen / (rate * channels * bits / 8) * 100) / 100;
+}
+
+/** 글 하나를 음성으로 (Gemini TTS, interactions 요청). { ok, bytes, seconds, cost } 또는 { ok: false, error, transient } */
+function ttsOnce_(text, settings, key) {
+  const body = {
+    model: String(settings.tts_model || 'gemini-3.8-flash-tts').trim().replace(/^models\//, ''),
+    input: [{ type: 'user_input', content: [{ type: 'text', text: text,
+      annotations: String(settings.tts_style || '').trim() ? [{ type: 'speech_metadata', style: String(settings.tts_style).trim() }] : [] }] }],
+    response_format: { type: 'audio' },
+    generation_config: { speech_config: [{ voice: String(settings.tts_voice).trim() }] }
+  };
+  const started = Date.now();
+  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify(body), muteHttpExceptions: true
+  });
+  TIMING_.aiCalls++;
+  TIMING_.aiMs += Date.now() - started;
+  const code = res.getResponseCode();
+  if (code !== 200) {
+    console.error('음성 만들기 실패 (응답 코드 ' + code + '): ' + res.getContentText().slice(0, 500));
+    return { ok: false, error: 'TTS_' + code, transient: [429, 500, 503].indexOf(code) >= 0 };
+  }
+  let data = '';
+  try { data = findAudioData_(JSON.parse(res.getContentText())); } catch (err) { data = ''; }
+  if (!data) {
+    console.error('음성 만들기: 응답에 음성이 없음 ' + res.getContentText().slice(0, 300));
+    return { ok: false, error: 'TTS_NO_AUDIO' };
+  }
+  const bytes = Utilities.base64Decode(data);
+  const seconds = wavSeconds_(bytes);
+  const num = function (k, d) { const v = Number(settings[k]); return settings[k] !== '' && settings[k] !== undefined && isFinite(v) ? v : d; };
+  const factor = num('cost_safety_factor', 1.5);
+  // 비용: 음성 1초 = 25토큰 (공식 문서), 글자는 4글자 = 1토큰으로 어림
+  const cost = (seconds * 25 * num('tts_out_usd_per_m', 9) + Math.ceil(text.length / 4) * num('tts_in_usd_per_m', 0.5)) / 1e6 * factor;
+  return { ok: true, bytes: bytes, seconds: seconds, cost: Math.round(cost * 1e6) / 1e6 };
+}
+
+/**
+ * 시트 메뉴 '음성 만들기' (편집기에서도 실행 가능): 아직 음성이 없는 글만 만들어 드라이브에 저장하고 audio 탭에 적는다.
+ * 같은 글·목소리·말투로 이미 만든 것은 건너뛴다. 4분 30초가 지나면 멈추고, 다시 누르면 이어서 만든다.
+ */
+function makeAudio() {
+  const say = function (msg) {
+    console.log(msg);
+    try { SpreadsheetApp.getUi().alert(msg); } catch (err) { /* 편집기에서 실행하면 창 없이 기록만 */ }
+    return msg;
+  };
+  forgetTable_('settings');
+  const settings = getSettings_();
+  const voice = String(settings.tts_voice || '').trim();
+  const style = String(settings.tts_style || '').trim();
+  if (!voice) return say('settings 탭의 tts_voice에 목소리 이름을 적어 주세요 (예: Achird). 그 뒤 다시 누르면 만들어요.');
+  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!key) return say('스크립트 속성에 GEMINI_API_KEY가 없어요.');
+  forgetTable_('audio');
+  const have = readTable_('audio').filter(function (a) {
+    return String(a.voice || '').trim() === voice && String(a.style || '').trim() === style && String(a.file_id || '').trim();
+  }).map(function (a) { return audioText_(a.text); });
+  const todo = audioTexts_().filter(function (t) { return have.indexOf(t) < 0; });
+  if (!todo.length) return say('모든 글에 음성이 있어요. 새로 만든 것 없음.');
+  // 예산: 남은 예산이 이번에 만들 양의 넉넉한 어림(글 하나 10초)보다 적으면 만들지 않는다
+  const r = rates_();
+  const left = r.budget - monthSpent_(r);
+  const guess = todo.length * 10 * 25 * (Number(settings.tts_out_usd_per_m) || 9) / 1e6 * r.factor;
+  if (left < guess) return say('이번 달 예산이 모자라 만들지 않았어요 (남은 예산 $' + Math.max(0, left).toFixed(2) + ', 필요한 어림 $' + guess.toFixed(3) + ').');
+
+  const folder = audioFolder_();
+  const started = Date.now();
+  let made = 0, failed = 0, cost = 0, sec = 0, stopped = false;
+  for (let i = 0; i < todo.length; i++) {
+    if (Date.now() - started > AUDIO_RUN_LIMIT_MS) break;
+    let out = ttsOnce_(todo[i], settings, key);
+    if (!out.ok && out.transient) { Utilities.sleep(2000); out = ttsOnce_(todo[i], settings, key); }   // 붐비면 한 번 더
+    if (!out.ok) {
+      failed++;
+      // 처음부터 3번 연달아 실패하면 멈춘다 (모델 이름·목소리 이름·요청 모양이 틀렸을 때 비용·시간을 아낀다)
+      if (!made && failed >= 3) { stopped = true; break; }
+      continue;
+    }
+    const name = 'tts-' + Utilities.getUuid() + '.wav';
+    const file = folder.createFile(Utilities.newBlob(out.bytes, 'audio/wav', name));
+    appendRow_('audio', { text: todo[i], voice: voice, style: style, file_id: file.getId(), made_at: new Date(),
+                          seconds: out.seconds, cost_usd: out.cost });
+    made++; cost += out.cost; sec += out.seconds;
+  }
+  forgetTable_('audio');
+  const left2 = todo.length - made - failed;
+  if (stopped) return say('처음 3개를 연달아 만들지 못해 멈췄어요. settings의 tts_model·tts_voice 이름을 확인하고, 편집기 → 실행 기록의 \'음성 만들기 실패\' 줄을 봐 주세요. (testAudio로 한 개만 시험해 볼 수 있어요)');
+  return say('음성 ' + made + '개를 만들었어요 (모두 ' + Math.round(sec) + '초, 비용 약 $' + cost.toFixed(3) + ').' +
+    (failed ? '\n만들지 못한 글 ' + failed + '개 — 다시 누르면 다시 시도해요.' : '') +
+    (left2 > 0 ? '\n시간이 다 돼서 ' + left2 + '개가 남았어요 — 한 번 더 눌러 이어서 만들어 주세요.' : ''));
+}
+
+/**
+ * 편집기에서 실행: 지금 settings의 목소리·말투로 예문 하나를 만들어 음성 폴더에 'tts-test-(목소리).wav'로 저장한다.
+ * 목소리를 고를 때 tts_voice를 바꿔 가며 실행하고 드라이브에서 들어 본다. audio 탭에는 적지 않는다 (예산 계산에도 안 들어감, 한 번에 $0.001 미만).
+ */
+function testAudio() {
+  const settings = getSettings_();
+  if (!String(settings.tts_voice || '').trim()) { console.log('settings 탭의 tts_voice에 목소리 이름을 적고 실행해 주세요 (예: Achird).'); return; }
+  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  const out = ttsOnce_('Could you tell me your full name, please? Please have a seat and wait a moment.', settings, key);
+  if (!out.ok) { console.log('실패: ' + out.error + ' — 위 오류 줄을 확인해 주세요.'); return; }
+  const name = 'tts-test-' + String(settings.tts_voice).trim() + '.wav';
+  audioFolder_().createFile(Utilities.newBlob(out.bytes, 'audio/wav', name));
+  console.log('만들었어요: 드라이브 \'Tutoreal 음성\' 폴더의 ' + name + ' (' + out.seconds + '초, 약 $' + out.cost.toFixed(4) + ')');
+}
+
+/**
+ * 앱 요청 'audio' (139단계): 글 목록(최대 6개)의 음성 파일을 base64 WAV로 준다. 접속 코드를 확인한 사람만.
+ * 지금 settings의 목소리·말투로 만든 파일만 쓴다. 없는 글은 null → 앱이 휴대폰 목소리로 읽는다. AI를 부르지 않아 비용이 없다.
+ */
+function audioFor_(code, texts) {
+  const auth = auth_(code);
+  if (!auth.ok) return auth;
+  if (!Array.isArray(texts)) return { ok: false, error: 'BAD_REQUEST' };
+  const settings = getSettings_();
+  const voice = String(settings.tts_voice || '').trim();
+  const style = String(settings.tts_style || '').trim();
+  const rows = voice ? readTable_('audio').filter(function (a) {
+    return String(a.voice || '').trim() === voice && String(a.style || '').trim() === style && String(a.file_id || '').trim();
+  }) : [];
+  const audio = {};
+  texts.slice(0, AUDIO_MAX_PER_REQUEST).forEach(function (raw) {
+    const t = audioText_(raw);
+    if (!t || t.length > AUDIO_MAX_CHARS || Object.prototype.hasOwnProperty.call(audio, t)) return;
+    const row = rows.filter(function (a) { return audioText_(a.text) === t; }).pop();
+    audio[t] = null;
+    if (!row) return;
+    try {
+      audio[t] = Utilities.base64Encode(DriveApp.getFileById(String(row.file_id).trim()).getBlob().getBytes());
+    } catch (err) {
+      console.error('음성 파일을 읽지 못함 (audio 탭 file_id 확인): ' + err);
+    }
+  });
+  return { ok: true, audio: audio, voice: voice };
 }

@@ -28,6 +28,8 @@ function makeWorld(codePath) {
     };
   };
   const cache = {};
+  const drive = { folders: {}, files: {} };
+  const folderObj = (id) => ({ getId: () => id, createFile: (blob) => { const fid = 'file' + (Object.keys(drive.files).length + 1); drive.files[fid] = { folder: id, blob }; return { getId: () => fid }; } });
   const props = {};
   const W = {};
   const g = { Date, JSON, Math, Object, Array, String, Number,
@@ -40,7 +42,17 @@ function makeWorld(codePath) {
     Session: { getScriptTimeZone: () => 'Asia/Seoul' },
     Utilities: {
       formatDate: (d, tz, f) => { const k = new Date(d.getTime() + 9*3600e3).toISOString(); return f === 'yyyy-MM' ? k.slice(0,7) : k.slice(0,10); },
-      getUuid: () => 'u' + Math.random().toString(36).slice(2), sleep: (ms) => { if (W.onSleep) W.onSleep(ms); }
+      getUuid: () => 'u' + Math.random().toString(36).slice(2), sleep: (ms) => { if (W.onSleep) W.onSleep(ms); },
+      // 139단계: Apps Script처럼 바이트는 -128~127 숫자 배열
+      base64Decode: (b64) => Array.from(Buffer.from(String(b64), 'base64')).map((b) => (b > 127 ? b - 256 : b)),
+      base64Encode: (bytes) => Buffer.from(bytes.map((b) => (b + 256) % 256)).toString('base64'),
+      newBlob: (bytes, type, name) => ({ getBytes: () => bytes, getContentType: () => type, getName: () => name })
+    },
+    // 139단계: 가짜 구글 드라이브 (폴더·파일을 메모리에). W.drive로 들여다본다
+    DriveApp: {
+      createFolder: (name) => { const id = 'folder' + (Object.keys(drive.folders).length + 1); drive.folders[id] = { name }; return folderObj(id); },
+      getFolderById: (id) => { if (!drive.folders[id]) throw new Error('No folder ' + id); return folderObj(id); },
+      getFileById: (id) => { if (!drive.files[id]) throw new Error('No file ' + id); const f = drive.files[id]; return { getId: () => id, getBlob: () => f.blob }; }
     },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ setMimeType: () => ({ body: JSON.parse(s) }) }) },
     UrlFetchApp: { fetch: (url, opts) => {
@@ -58,6 +70,6 @@ function makeWorld(codePath) {
   function resp(code, obj) { return { getResponseCode: () => code, getContentText: () => JSON.stringify(obj) }; }
   // 요청 하나 = 새 실행
   function run(fn, ...args) { const ctx = vm.createContext({ ...g }); vm.runInContext(code, ctx); return ctx[fn](...args); }
-  return Object.assign(W, { tabs, stats, run, cache, resp });
+  return Object.assign(W, { tabs, stats, run, cache, resp, drive, props });
 }
 module.exports = { makeWorld, CODE, baseline };
