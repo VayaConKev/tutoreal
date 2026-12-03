@@ -114,7 +114,7 @@
  * 이 코드와 로그에는 절대 키를 적거나 출력하지 않는다.
  */
 
-const SERVER_VERSION = 'v0.74';
+const SERVER_VERSION = 'v0.75';
 
 // 탭 이름과 칸 이름. 앱 코드가 이 이름으로 데이터를 찾으므로 바꾸지 않는다 (추가는 가능).
 const SCHEMA = {
@@ -160,7 +160,9 @@ const SCHEMA = {
   // AI 음성 파일 (139단계): 메뉴 '음성 만들기'가 만든 음성 목록. text는 읽을 글 그대로(대괄호 없는 문장, 핵심 단어, 오늘의 단어·문장),
   // voice·style은 만들 때의 settings tts_voice·tts_style. 셋이 모두 같아야 그 파일을 쓴다 (글을 고치거나 목소리를 바꾸면 새로 만든다).
   // file_id는 구글 드라이브 파일 번호 (공개 링크로 열지 않는다). seconds는 음성 길이, cost_usd는 만든 비용 (월 예산에 더함)
-  audio:          ['text', 'voice', 'style', 'file_id', 'made_at', 'seconds', 'cost_usd']
+  audio:          ['text', 'voice', 'style', 'file_id', 'made_at', 'seconds', 'cost_usd'],
+  // 아직 AI 음성이 없는 글 (142단계): 메뉴 '남은 음성 보기'와 '음성 만들기'가 끝날 때 비우고 새로 쓴다. 손으로 고치지 않는다
+  audio_missing:  ['where', 'text', 'checked_at']
 };
 
 const PATIENT_PROMPT_V1 = [
@@ -2188,6 +2190,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('Tutoreal')
     .addItem('요약 새로고침', 'refreshSummary')
     .addItem('음성 만들기', 'makeAudio')   // 139단계
+    .addItem('남은 음성 보기', 'showMissingAudio')   // 142단계
     .addToUi();
 }
 
@@ -3018,6 +3021,7 @@ function makeAudio() {
     made++; cost += out.cost; sec += out.seconds;
   }
   forgetTable_('audio');
+  try { writeMissingAudio_(missingAudioList_()); } catch (err) { console.error('audio_missing 탭을 쓰지 못함: ' + err); }   // 142단계
   const left2 = todo.length - made - failed;
   if (stopped) return say('처음 3개를 연달아 만들지 못해 멈췄어요. settings의 tts_model·tts_voice 이름을 확인하고, 편집기 → 실행 기록의 \'음성 만들기 실패\' 줄을 봐 주세요. (testAudio로 한 개만 시험해 볼 수 있어요)');
   return say('음성 ' + made + '개를 만들었어요 (모두 ' + Math.round(sec) + '초, 비용 약 $' + cost.toFixed(3) + ').' +
@@ -3040,11 +3044,8 @@ function testAudio() {
   console.log('만들었어요: 드라이브 \'Tutoreal 음성\' 폴더의 ' + name + ' (' + out.seconds + '초, 약 $' + out.cost.toFixed(4) + ')');
 }
 
-/**
- * 141단계 · 편집기에서 실행: 지금 목소리·말투로 아직 음성이 없는 글을 '어디 · 글' 한 줄씩 실행 기록에 보여 준다.
- * 이 글들은 앱에서 휴대폰 목소리로 읽힌다. '음성 만들기'를 누르면 이 글들만 만든다. 비용 없음 (AI를 부르지 않는다).
- */
-function missingAudio() {
+/** 142단계: 지금 목소리·말투로 아직 음성이 없는 글 { items, missing, head } */
+function missingAudioList_() {
   forgetTable_('settings');
   forgetTable_('audio');
   const settings = getSettings_();
@@ -3056,7 +3057,51 @@ function missingAudio() {
   });
   const items = audioItems_();
   const missing = items.filter(function (x) { return !have[x.text]; });
-  const head = '음성이 있는 글 ' + (items.length - missing.length) + '개 / 모두 ' + items.length + '개 (목소리 ' + (voice || '없음') + ')';
+  return { items: items, missing: missing,
+           head: '음성이 있는 글 ' + (items.length - missing.length) + '개 / 모두 ' + items.length + '개 (목소리 ' + (voice || '없음') + ')' };
+}
+
+/** 142단계: audio_missing 탭을 비우고 남은 글을 새로 쓴다 (없으면 '모든 글에 음성이 있어요' 한 줄). 탭이 없으면(setup 전) 건너뛴다 */
+function writeMissingAudio_(m) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('audio_missing');
+  if (!sheet) return null;
+  const now = new Date();
+  const last = sheet.getLastRow();
+  if (last >= 2) {
+    const blank = [];
+    for (let i = 0; i < last - 1; i++) blank.push(['', '', '']);
+    sheet.getRange(2, 1, last - 1, 3).setValues(blank);
+  }
+  const rows = m.missing.length ? m.missing.map(function (x) { return [x.where, x.text, now]; })
+    : [['모든 글에 음성이 있어요', '', now]];
+  sheet.getRange(2, 1, rows.length, 3).setValues(rows);
+  forgetTable_('audio_missing');
+  return sheet;
+}
+
+/** 142단계 · 시트 메뉴 '남은 음성 보기': audio_missing 탭을 새로 쓰고 그 탭으로 옮긴다 */
+function showMissingAudio() {
+  const m = missingAudioList_();
+  const sheet = writeMissingAudio_(m);
+  const msg = m.head + (m.missing.length ? '\n아직 음성이 없는 글 ' + m.missing.length + '개를 audio_missing 탭에 적었어요.' : '\n모든 글에 음성이 있어요.');
+  console.log(msg);
+  try {
+    if (sheet) SpreadsheetApp.getActiveSpreadsheet().setActiveSheet(sheet);
+    else { SpreadsheetApp.getUi().alert('audio_missing 탭이 없어요. 편집기에서 setup()을 한 번 실행해 주세요.'); return msg; }
+    SpreadsheetApp.getUi().alert(msg);
+  } catch (err) { /* 편집기에서 실행하면 창 없이 기록만 */ }
+  return msg;
+}
+
+/**
+ * 141단계 · 편집기에서 실행: 지금 목소리·말투로 아직 음성이 없는 글을 '어디 · 글' 한 줄씩 실행 기록에 보여 준다.
+ * 이 글들은 앱에서 휴대폰 목소리로 읽힌다. '음성 만들기'를 누르면 이 글들만 만든다. 비용 없음 (AI를 부르지 않는다).
+ */
+function missingAudio() {
+  const m = missingAudioList_();
+  const missing = m.missing;
+  const head = m.head;
+  writeMissingAudio_(m);   // 142단계: audio_missing 탭에도
   if (!missing.length) { console.log(head + '\n모든 글에 음성이 있어요.'); return head; }
   const lines = missing.map(function (x) { return '- ' + x.where + ' · ' + x.text; });
   console.log(head + '\n아직 음성이 없는 글 ' + missing.length + '개:\n' + lines.join('\n'));
