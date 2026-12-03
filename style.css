@@ -494,6 +494,26 @@ textarea {
 .group-chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
 .step-count.grouped { display: flex; justify-content: space-between; gap: 8px; text-align: left; margin: 0 0 8px; }
 .step-count.grouped b { color: var(--accent); }
+/* 137단계: 진행 줄 오른쪽 ‹ [n / N ▾] › — 누르는 곳은 44px, 보이는 모양은 작게 */
+.step-count.grouped { align-items: center; margin-top: -8px; margin-bottom: 0; }
+.drill-nav { display: flex; align-items: center; flex: none; }
+.drill-nav-btn, .drill-pick { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin: 0; padding: 0;
+  background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; }
+.drill-nav-btn { width: 40px; }
+.drill-nav-btn:disabled { color: var(--line); cursor: default; }
+.drill-pick { gap: 2px; padding: 0 4px; font-size: 14px; }
+.drill-pick b { color: var(--accent); }
+.drill-pick .sum-icon { width: 16px; height: 16px; }
+.pick-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.pick-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin: 0; padding: 8px 4px; text-align: left;
+  background: none; border: 0; border-top: 1px solid var(--line); color: var(--text); font: inherit; font-size: 16px; cursor: pointer; }
+.pick-list li:first-child .pick-row { border-top: 0; }
+.pick-no { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--line);
+  color: var(--muted); font-size: 13px; font-weight: 600; }
+.pick-row.done .pick-no { border-color: var(--accent-soft); background: var(--accent-soft); color: var(--accent); }
+.pick-row.done .pick-no svg { width: 14px; height: 14px; }
+.pick-row.now { font-weight: 600; }
+.pick-row.now .pick-no { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .drill-progress.thick { height: 8px; border-radius: 4px; }
 .drill-progress.thick i { border-radius: 4px; }
 .btn-icon, .drill-say .say-icon, .drill-actions .say-icon { width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px;

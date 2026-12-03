@@ -2282,7 +2282,7 @@ function hideSwipeHint() {
 
 const DRILL_KEY = 'tutoreal.drills';
 const drill = {
-  level: 'blank', group: '', queue: [], pos: 0, offset: 0, run: null, revealed: false, hintShown: false, hard: 0, total: 0, spoken: null,
+  level: 'blank', group: '', queue: [], pos: 0, offset: 0, run: null, revealed: false, hintShown: false, hard: 0, total: 0, listened: null,
   phase: 'idle', rec: null, timer: null, coach: null, coachError: ''   // 발음 코칭: idle / recording / checking
 };
 const REC_MAX_MS = 12000;   // 12초가 지나면 녹음을 자동으로 멈춘다
@@ -2427,17 +2427,24 @@ function startDrill() {
     else drill.level = 'read';
   }
   const all = grouped ? stageDrills(currentChapter, drill.level, drill.group) : (currentChapter.drills || []);
-  // 켜졌으면 그 단계에서 아직 안 한 문장부터 (104단계). 다 한 묶음은 처음부터 전부
   const steps = loadSteps();
-  const undone = grouped ? all.filter((d) => !stageDone(d.drill_id, drill.level, steps, marks)) : all;
-  const list = undone.length ? undone : all.slice();
-  // 지난번에 '어려웠어요'였던 문장을 먼저 (나머지는 시트 순서). 따라 읽기는 시트 순서 그대로
-  if (drill.level !== 'read') list.sort((a, b) => Number(!!(marks[b.drill_id] || {}).hard) - Number(!!(marks[a.drill_id] || {}).hard));
+  const list = all.slice();
+  let start = 0;
+  if (grouped) {
+    // 137단계: 번호가 늘 같은 문장이도록 시트 순서 그대로 두고, 시작 위치만 고른다 (예전: 안 한 문장만, 2·3단계는 어려웠던 문장 먼저로 줄 세움).
+    // 그 단계에서 아직 안 한 문장 중 첫 문장, 2·3단계는 지난번 '어려웠어요'였던 안 한 문장이 있으면 그 문장. 다 한 묶음은 첫 문장부터
+    const undone = all.filter((d) => !stageDone(d.drill_id, drill.level, steps, marks));
+    const hardFirst = drill.level !== 'read' ? undone.find((d) => (marks[d.drill_id] || {}).hard) : null;
+    start = undone.length ? all.indexOf(hardFirst || undone[0]) : 0;
+  } else {
+    // 꺼진 사람 (예전 화면): 지난번에 '어려웠어요'였던 문장을 먼저, 나머지는 시트 순서
+    list.sort((a, b) => Number(!!(marks[b.drill_id] || {}).hard) - Number(!!(marks[a.drill_id] || {}).hard));
+  }
   drill.queue = list.map((d) => ({ ...d, again: false }));
-  drill.spoken = null;
+  drill.listOpen = false;   // 137단계: 문장 목록
+  drill.listened = null;   // 136단계: 따라 읽기에서 '듣기'를 누른 문장 (누르기 전에는 읽어 주지 않는다)
   drill.run = null;   // 새 회차: 첫 문장을 마치면 연습 기록 한 줄이 생긴다
-  drill.pos = 0;
-  drill.offset = all.length - list.length;   // 이미 마친 문장 수 (진행 줄 'n / 전체'에 더한다)
+  drill.pos = start;
   drill.hard = 0;
   drill.total = all.length;
   drill.revealed = false;   // 지난번에 정답·힌트를 본 채로 나갔어도 첫 문장은 처음 상태로 (97단계)
@@ -2468,6 +2475,50 @@ function sayText(d, lp) {
   if (drill.level === 'korean') return `상황만 보고 ${langName()} 문장 전체를 소리 내어 말해 보세요.`;
   return d.kind === 'word' ? '단어 전체가 비어 있어요. 떠올려서 소리 내어 말해 보세요.'
     : '틀은 보이고 핵심 단어만 비어 있어요. 문장 전체를 소리 내어 말해 보세요.';
+}
+
+/** 137단계: 다른 문장으로 옮겨 간다 (‹ › · 문장 목록). 녹음·읽기는 멈추고, 그 문장은 처음 상태로. 건너뛴 문장은 완료가 아니다 */
+function goDrill(i) {
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  cancelRecording();
+  drill.pos = Math.max(0, i);
+  drill.revealed = false;
+  drill.hintShown = false;
+  drill.coach = null;
+  drill.coachError = '';
+  drill.listOpen = false;
+  renderDrill();
+}
+/** 진행 줄 (켜진 사람): 왼쪽 묶음 이름, 오른쪽 ‹ [n / N ▾] › (137단계). 가운데를 누르면 문장 목록이 열리고 닫힌다 */
+function renderDrillNav(groupName, label, canPrev, canNext) {
+  $('#drill-count').innerHTML = `<span>${escapeHtml(groupName)}</span>
+    <span class="drill-nav">
+      <button type="button" class="drill-nav-btn" id="drill-prev" aria-label="이전 문장"${canPrev ? '' : ' disabled'}>${PREV_ICON}</button>
+      <button type="button" class="drill-pick" id="drill-pick" aria-expanded="${!!drill.listOpen}" aria-label="문장 목록 ${drill.listOpen ? '닫기' : '열기'}, 지금 ${escapeHtml(label)}"><b>${escapeHtml(label)}</b>${drill.listOpen ? SUM_ICON_UP : SUM_ICON}</button>
+      <button type="button" class="drill-nav-btn" id="drill-next" aria-label="다음 문장"${canNext ? '' : ' disabled'}>${NEXT_ICON}</button>
+    </span>`;
+  $('#drill-prev').addEventListener('click', () => goDrill(Math.min(drill.pos, drill.total) - 1));
+  $('#drill-next').addEventListener('click', () => goDrill(drill.pos + 1));
+  $('#drill-pick').addEventListener('click', () => {
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    if (drill.phase !== 'idle') cancelRecording();
+    drill.listOpen = !drill.listOpen;
+    renderDrill();
+  });
+}
+/** 문장 목록 (137단계): 지금 묶음·단계의 문장을 시트 순서로. 상황(한국어)만 보여 정답을 미리 보이지 않는다. 마친 문장은 ✓ */
+function renderDrillList(steps, marks) {
+  const items = drill.queue.slice(0, drill.total).map((x, i) => {
+    const done = stageDone(x.drill_id, drill.level, steps, marks);
+    const now = i === drill.pos;
+    return `<li><button type="button" class="pick-row${now ? ' now' : ''}${done ? ' done' : ''}" data-i="${i}"${now ? ' aria-current="true"' : ''}>
+      <span class="pick-no" aria-hidden="true">${done ? CHECK_SVG : i + 1}</span>
+      <span class="pick-text">${escapeHtml(x.situation)}</span>
+      <span class="visually-hidden">${done ? '마침' : ''}${now ? ' 지금 문장' : ''}</span></button></li>`;
+  }).join('');
+  $('#drill-card').innerHTML = `<p class="situation-label">연습할 문장 고르기</p><ol class="pick-list">${items}</ol>`;
+  $('#drill-actions').innerHTML = '';
+  $('#drill-card').querySelectorAll('.pick-row').forEach((b) => b.addEventListener('click', () => goDrill(Number(b.dataset.i))));
 }
 
 /** 묶음 칩 (103단계): 스위치가 켜졌고 묶음이 둘 이상일 때만. 누르면 그 묶음을 지금 단계로 처음부터 */
@@ -2549,6 +2600,14 @@ function renderDrill() {
   const card = $('#drill-card');
   const actions = $('#drill-actions');
   $('#view-drill').classList.remove('chunk-done');
+  if (lp && drill.listOpen) {
+    renderDrillNav(groupName, drill.pos < drill.total ? `${drill.pos + 1} / ${drill.total}` : '문장 목록', false, false);
+    setDrillProgress(Math.min(drill.pos + 1, drill.total) / drill.total);
+    renderDrillList(steps, marks);
+    return;
+  }
+  // 137단계: 이 묶음·단계에서 아직 안 한 문장 (건너뛴 문장). 다 했어요 화면에 알린다
+  const undoneAt = lp ? drill.queue.slice(0, drill.total).map((x, i) => (stageDone(x.drill_id, drill.level, steps, marks) ? -1 : i)).filter((i) => i >= 0) : [];
   if (drill.pos >= drill.queue.length && lp && drill.level === 'korean'
     && DRILL_STAGES.every((st) => groupStageDone(currentChapter, drill.group, st, steps, marks))) {
     renderChunkDone(groups);   // 묶음의 1→2→3을 모두 마쳤으면 묶음 완료 화면 (108단계)
@@ -2556,13 +2615,23 @@ function renderDrill() {
   }
   if (drill.pos >= drill.queue.length && lp) {
     // 다 했어요 (103단계): 다음 단계가 주 버튼. 1·2단계 뒤, 또는 앞 단계를 건너뛰고 3단계만 마쳤을 때
-    $('#drill-count').innerHTML = `<span>${escapeHtml(groupName)}</span><b>${drill.total} / ${drill.total}</b>`;
-    setDrillProgress(1);
+    renderDrillNav(groupName, `${drill.total - undoneAt.length} / ${drill.total} 마침`, drill.total > 0, false);
+    setDrillProgress((drill.total - undoneAt.length) / drill.total);
     // 115단계: 다음 단계는 이 묶음에 할 문장이 있는 단계 (단어만 있는 묶음은 따라 읽기 다음이 없다 → 다음 묶음이 주 버튼)
     const nextStage = DRILL_STAGES.slice(DRILL_STAGES.indexOf(drill.level) + 1).find((st) => stageDrills(currentChapter, st, drill.group).length);
     const gi = groups.indexOf(drill.group);
     const nextGroup = gi >= 0 && gi < groups.length - 1 ? groups[gi + 1] : null;
     const wordsOnly = !nextStage && drill.level === 'read' && nextGroup !== null;
+    if (undoneAt.length) {
+      // 137단계: 건너뛴 문장이 있으면 그 문장으로 가는 버튼이 주 버튼 (단계 ✓는 모든 문장을 마쳐야 붙는다)
+      card.innerHTML = `<h3>아직 안 한 문장이 ${undoneAt.length}개 있어요</h3>
+        <p class="goal">${escapeHtml(undoneAt.map((i) => `${i + 1}번`).join(', '))} 문장을 마치면 이 단계에 ✓가 붙어요.</p>`;
+      actions.innerHTML = `<button class="primary" id="drill-undone">${undoneAt[0] + 1}번 문장 하기</button>
+        <button class="secondary" id="drill-again">처음부터 다시</button>`;
+      $('#drill-undone').addEventListener('click', () => goDrill(undoneAt[0]));
+      $('#drill-again').addEventListener('click', () => goDrill(0));
+      return;
+    }
     card.innerHTML = `<h3>다 했어요!</h3>
       <p class="goal">${groups.length > 1 ? `${escapeHtml(groupName)} ` : ''}${drill.level === 'read' ? `${readCount()} 따라 읽었어요.`
         : `${drill.total}문장을 연습했어요.${drill.hard ? ` 어려웠던 문장 ${drill.hard}개는 다음 연습 때 먼저 나와요.` : ''}`}</p>`;
@@ -2597,12 +2666,12 @@ function renderDrill() {
   const d = drill.queue[drill.pos];
   const parts = parseSentence(d.sentence);
   const firstRound = drill.queue.filter((x) => !x.again).length;
-  const countNow = d.again ? '한 번 더' : lp ? `${Math.min(drill.offset + drill.pos + 1, drill.total)} / ${drill.total}`
+  const countNow = d.again ? '한 번 더' : lp ? `${drill.pos + 1} / ${drill.total}`
     : `${Math.min(drill.pos + 1, firstRound)} / ${firstRound}`;
-  // 켜졌으면 '과거력 묶음 · 3 / 7' (UI 예시: 왼쪽 묶음 이름, 오른쪽 번호)
-  if (lp) $('#drill-count').innerHTML = `<span>${escapeHtml(groupName)}</span><b>${countNow}</b>`;
+  // 켜졌으면 '과거력 묶음 · ‹ 3 / 7 ›' (UI 예시: 왼쪽 묶음 이름, 오른쪽 번호. 137단계: ‹ › 와 번호를 누르면 문장 목록)
+  if (lp) renderDrillNav(groupName, countNow, drill.pos > 0, true);
   else $('#drill-count').textContent = countNow;
-  setDrillProgress(d.again ? 1 : lp ? Math.min(drill.offset + drill.pos + 1, drill.total) / drill.total : Math.min(drill.pos + 1, firstRound) / firstRound);
+  setDrillProgress(d.again ? 1 : lp ? (drill.pos + 1) / drill.total : Math.min(drill.pos + 1, firstRound) / firstRound);
 
   let sentence;
   if (drill.revealed || drill.level === 'read') {   // 따라 읽기: 문장 전체, 힌트 단어는 정답처럼 강조
@@ -2644,7 +2713,8 @@ function renderDrill() {
     ${blankPy ? `<p class="drill-py">${blankPy}</p>` : ''}
     ${(drill.revealed || drill.level === 'read') && d.pron
       ? (ja ? `<p class="drill-py">${escapeHtml(plainSentence(d.pron))}</p>` : `<p class="drill-pron">발음: ${escapeHtml(d.pron)}</p>`) : ''}
-    ${drill.level === 'read' ? `<p class="drill-say">${SPEAKER_ICON}${isWord ? '핵심 단어예요. 듣고 따라 말해 보세요.' : '한 번 읽어 줬어요. 소리 내어 따라 읽어 보세요.'}</p>
+    ${drill.level === 'read' ? `<p class="drill-say">${SPEAKER_ICON}${drill.listened !== d ? (isWord ? "핵심 단어예요. '듣기'를 누르고 따라 말해 보세요." : "준비되면 '듣기'를 눌러 주세요.")
+        : isWord ? '핵심 단어예요. 듣고 따라 말해 보세요.' : '한 번 읽어 줬어요. 소리 내어 따라 읽어 보세요.'}</p>
       <p class="sound-tip">소리가 안 나면 무음 모드를 꺼 주세요.</p>` : ''}
     ${drill.level === 'read' ? ''
       // 114단계: 정답을 본 뒤 다시 말할 때도 '듣고 있어요'와 목소리 막대를 보인다. '확인하는 중'은 아래 버튼 자리에만
@@ -2654,13 +2724,18 @@ function renderDrill() {
          ${drill.hintShown ? `<p class="drill-hint">${escapeHtml(hint)}</p>` : ''}`}
     ${drill.coachError ? `<p class="hint">${escapeHtml(drill.coachError)}</p>` : ''}`;
 
-  // 따라 읽기 (103단계): 화면이 열리면 한 번 읽어 주고, 코칭 없이 '따라 읽었어요'로 다음 문장 (AI 비용 없음)
+  // 따라 읽기 (103단계): 코칭 없이 '따라 읽었어요'로 다음 문장 (AI 비용 없음)
+  // 136단계: 화면이 열려도 읽지 않는다. '듣기'를 누르면 읽고, 그 뒤에는 '따라 읽었어요'가 주 버튼 (다홍은 한 곳). 안 들어도 넘어갈 수 있다
   if (drill.level === 'read') {
-    actions.innerHTML = `<button class="primary" id="read-next">따라 읽었어요</button>
-      <button class="secondary" id="drill-listen">${SPEAKER_ICON}다시 듣기</button>`;
+    const heard = drill.listened === d;
+    const next = `<button class="${heard ? 'primary' : 'secondary'}" id="read-next">따라 읽었어요</button>`;
+    const listen = `<button class="${heard ? 'secondary' : 'primary'}" id="drill-listen">${SPEAKER_ICON}${heard ? '다시 듣기' : '듣기'}</button>`;
+    actions.innerHTML = heard ? next + listen : listen + next;
     $('#read-next').addEventListener('click', () => { if (window.speechSynthesis) speechSynthesis.cancel(); markDrillDone(d); drill.pos++; renderDrill(); });
-    $('#drill-listen').addEventListener('click', () => speak(plainSentence(d.sentence)));
-    if (drill.spoken !== d) { drill.spoken = d; speak(plainSentence(d.sentence)); }
+    $('#drill-listen').addEventListener('click', () => {
+      speak(plainSentence(d.sentence));
+      if (!heard) { drill.listened = d; renderDrill(); }
+    });
     return;
   }
   const mic = lp ? MIC_SVG : '🎤 ';   // 켜졌으면 UI 예시처럼 마이크 그림 (학생 화면은 그대로)
@@ -2765,7 +2840,8 @@ function nextDrill(hard) {
   if (!d.again) {
     saveDrillMark(d.drill_id, hard);
     markDrillDone(d);   // 단계·묶음 기록 (104단계)
-    if (hard) { drill.hard++; drill.queue.push({ ...d, again: true }); }   // 어려웠던 문장은 끝에 한 번 더
+    // 어려웠던 문장은 끝에 한 번 더 (137단계: 되돌아가 같은 문장을 다시 해도 한 번만)
+    if (hard && !drill.queue.some((x) => x.again && x.drill_id === d.drill_id)) { drill.hard++; drill.queue.push({ ...d, again: true }); }
   }
   drill.pos++;
   drill.revealed = false;
