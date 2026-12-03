@@ -114,7 +114,7 @@
  * 이 코드와 로그에는 절대 키를 적거나 출력하지 않는다.
  */
 
-const SERVER_VERSION = 'v0.73';
+const SERVER_VERSION = 'v0.74';
 
 // 탭 이름과 칸 이름. 앱 코드가 이 이름으로 데이터를 찾으므로 바꾸지 않는다 (추가는 가능).
 const SCHEMA = {
@@ -2863,20 +2863,33 @@ function audioText_(t) {
   return String(t || '').replace(/\s+/g, ' ').trim();
 }
 
-/** 음성으로 만들 글 목록 (영어 과정만): 공개·미리 보기 챕터의 켜진 문장(대괄호 뺀 문장)과 핵심 단어, 켜진 오늘의 단어와 그 문장 */
-function audioTexts_() {
+/** 음성으로 만들 글 목록 (영어 과정만): 공개·미리 보기 챕터의 켜진 문장(대괄호 뺀 문장)과 핵심 단어, 켜진 오늘의 단어와 그 문장.
+    141단계: 어디서 나온 글인지(where)도 함께 — 같은 글이 여러 곳에 있으면 처음 나온 곳 */
+function audioItems_() {
   const out = [];
-  const add = function (t) { t = audioText_(t); if (t && t.length <= AUDIO_MAX_CHARS && out.indexOf(t) < 0) out.push(t); };
+  const seen = {};
+  const add = function (t, where) {
+    t = audioText_(t);
+    if (!t || t.length > AUDIO_MAX_CHARS || seen[t]) return;
+    seen[t] = true;
+    out.push({ text: t, where: where });
+  };
   const chapters = readTable_('chapters').filter(function (c) {
     return courseOf_(c) === 'en' && (isTrue_(c.published) || isPreview_(c));
   });
   const ids = chapters.map(function (c) { return String(c.chapter_id); });
-  chapters.forEach(function (c) { String(c.keywords || '').split(',').forEach(add); });
+  chapters.forEach(function (c) { String(c.keywords || '').split(',').forEach(function (k) { add(k, c.chapter_id + ' 핵심 단어'); }); });
   readTable_('drills')
     .filter(function (d) { return isTrue_(d.active) && ids.indexOf(String(d.chapter_id)) >= 0; })
-    .forEach(function (d) { add(String(d.sentence || '').replace(/\[([^\]]+)\]/g, '$1')); });
-  dailyWordList_().forEach(function (w) { add(w.word); w.sentences.forEach(add); });
+    .forEach(function (d) { add(String(d.sentence || '').replace(/\[([^\]]+)\]/g, '$1'), d.drill_id + ' 문장'); });
+  dailyWordList_().forEach(function (w) {
+    add(w.word, '오늘의 단어 ' + w.order + '번');
+    w.sentences.forEach(function (x) { add(x, '오늘의 단어 ' + w.order + '번 문장'); });
+  });
   return out;
+}
+function audioTexts_() {
+  return audioItems_().map(function (x) { return x.text; });
 }
 
 /** 음성 파일을 둘 드라이브 폴더. 처음 한 번 만들고 번호를 스크립트 속성에 기억한다 */
@@ -3025,6 +3038,29 @@ function testAudio() {
   const name = 'tts-test-' + String(settings.tts_voice).trim() + '.wav';
   audioFolder_().createFile(Utilities.newBlob(out.bytes, 'audio/wav', name));
   console.log('만들었어요: 드라이브 \'Tutoreal 음성\' 폴더의 ' + name + ' (' + out.seconds + '초, 약 $' + out.cost.toFixed(4) + ')');
+}
+
+/**
+ * 141단계 · 편집기에서 실행: 지금 목소리·말투로 아직 음성이 없는 글을 '어디 · 글' 한 줄씩 실행 기록에 보여 준다.
+ * 이 글들은 앱에서 휴대폰 목소리로 읽힌다. '음성 만들기'를 누르면 이 글들만 만든다. 비용 없음 (AI를 부르지 않는다).
+ */
+function missingAudio() {
+  forgetTable_('settings');
+  forgetTable_('audio');
+  const settings = getSettings_();
+  const voice = String(settings.tts_voice || '').trim();
+  const style = String(settings.tts_style || '').trim();
+  const have = {};
+  readTable_('audio').forEach(function (a) {
+    if (String(a.voice || '').trim() === voice && String(a.style || '').trim() === style && String(a.file_id || '').trim()) have[audioText_(a.text)] = true;
+  });
+  const items = audioItems_();
+  const missing = items.filter(function (x) { return !have[x.text]; });
+  const head = '음성이 있는 글 ' + (items.length - missing.length) + '개 / 모두 ' + items.length + '개 (목소리 ' + (voice || '없음') + ')';
+  if (!missing.length) { console.log(head + '\n모든 글에 음성이 있어요.'); return head; }
+  const lines = missing.map(function (x) { return '- ' + x.where + ' · ' + x.text; });
+  console.log(head + '\n아직 음성이 없는 글 ' + missing.length + '개:\n' + lines.join('\n'));
+  return head;
 }
 
 /**
