@@ -114,7 +114,7 @@
  * 이 코드와 로그에는 절대 키를 적거나 출력하지 않는다.
  */
 
-const SERVER_VERSION = 'v0.77';
+const SERVER_VERSION = 'v0.78';
 
 // 탭 이름과 칸 이름. 앱 코드가 이 이름으로 데이터를 찾으므로 바꾸지 않는다 (추가는 가능).
 const SCHEMA = {
@@ -1581,6 +1581,8 @@ function logSessionStart_(student, chapterId, scenarioId, mode) {
 /**
  * 대화가 끝나면 사용 시간(초)과 끝난 이유를 채운다. 이미 채워진 줄은 바꾸지 않는다.
  * 앱이 보낸 시간이 실제로 흐른 시간이나 대화 최대 시간보다 길면 그 값으로 자른다.
+ * 145단계 (서버 v0.78): 앱이 보낸 시간이 하한선(흐른 시간 − 연결 대기 시간 − 30초)보다 짧으면 하한선으로 적고,
+ * AI가 말한 시간은 대화 시간 전체로 센다 (앱 숫자를 믿을 수 없으므로 예산 쪽으로). 의도: intent/2026-12-04-talk-time-floor.md
  */
 function endSession_(code, sessionId, durationSec, endReason, aiAudioSec) {
   const auth = auth_(code);
@@ -1598,16 +1600,29 @@ function endSession_(code, sessionId, durationSec, endReason, aiAudioSec) {
 
     const started = row[col('started_at')];
     const elapsed = started instanceof Date ? (Date.now() - started.getTime()) / 1000 : LIVE_SESSION_MAX_MIN * 60;
-    const sec = Math.round(Math.max(0, Math.min(Number(durationSec) || 0, elapsed, LIVE_SESSION_MAX_MIN * 60)));
+    const sent = Math.round(Math.max(0, Math.min(Number(durationSec) || 0, elapsed, LIVE_SESSION_MAX_MIN * 60)));
+    const floor = started instanceof Date ? talkTimeFloor_(elapsed, String(row[col('scenario_id')] || '')) : 0;
+    const raised = sent < floor;
+    const sec = raised ? floor : sent;
+    if (raised) console.log('[시간 보정] ' + sessionId + ' · 앱 ' + (Math.round(Number(durationSec) || 0)) + '초 → ' + sec + '초');
     sheet.getRange(i + 1, col('duration_sec') + 1).setValue(sec);
     sheet.getRange(i + 1, col('end_reason') + 1).setValue(END_REASONS.indexOf(endReason) >= 0 ? endReason : 'unknown');
     forgetTable_('sessions');
-    // 예상 비용: 학생 말은 대화 전체 시간, AI 말은 앱이 받은 소리 길이(대화 시간을 넘지 않게).
-    const aiSec = Math.max(0, Math.min(Number(aiAudioSec) || 0, sec));
+    // 예상 비용: 학생 말은 대화 전체 시간, AI 말은 앱이 받은 소리 길이(대화 시간을 넘지 않게). 고쳐 적었으면 AI 말도 전체로 (145단계)
+    const aiSec = raised ? sec : Math.max(0, Math.min(Number(aiAudioSec) || 0, sec));
     addCost_(sessionId, liveCost_(sec, aiSec));
     return { ok: true };
   }
   return { ok: false, error: 'NO_SESSION' };
+}
+
+const TALK_FLOOR_SLACK_SEC = 30;   // 145단계: 끝 기록이 오가는 데 걸리는 시간 등 여유
+/** 대화 시간의 하한선(초, 145단계): 흐른 시간에서 연결 대기 시간(입장권이 연결을 받아 주는 시간: 슬립 시나리오 600초, 아니면 60초)과
+    여유 30초를 뺀 값. 이보다 짧게 대화했을 수는 없다. 대화 최대 시간(15분)을 넘지 않는다 */
+function talkTimeFloor_(elapsed, scenarioId) {
+  const sc = scenarioId ? readTable_('scenarios').filter(function (s) { return String(s.scenario_id) === scenarioId; })[0] : null;
+  const wait = sc && parseSlip_(sc.slip) ? SLIP_START_WITHIN_SEC : 60;
+  return Math.round(Math.max(0, Math.min(elapsed - wait - TALK_FLOOR_SLACK_SEC, LIVE_SESSION_MAX_MIN * 60)));
 }
 
 
