@@ -35,7 +35,8 @@ function pron(w, drillId, level) {
 const w = world(CODE);
 const added = w.tabs.prompts.slice(before).map((r) => r[0]);
 console.log('setup 뒤 추가된 지시문 (v0.60 시트에):', added.join(', '));
-assert.deepEqual(added, ['ja-pron-v1']);
+assert.equal(added[0], 'ja-pron-v1');
+assert(added.slice(1).every((id) => id.startsWith('addon-')), '그 뒤 단계(147)의 피드백 덧붙임 줄도 함께 더해질 수 있다');
 
 // ① 일본어: ja-pron-v1, pron 대괄호 뺌, 모드는 로마자 안내
 const a = pron(w, 'ja01-d01', 'blank');

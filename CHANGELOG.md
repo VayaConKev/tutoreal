@@ -1306,3 +1306,11 @@
 - 146단계: 시험이 없던 한도 4개에 시험 더하기 (중간 점검 T1). 서버·앱 동작은 그대로 (서버 v0.78 그대로, 배포 없음)
 - 시험: tests/test146.js — ① 하루 대화 횟수(한도만큼 시작, 그다음 DAILY_CONNECT_LIMIT·입장권 없음, 학생마다 따로, 어제는 안 셈) ② 하루 사용 시간(남은 60초면 시작·59초면 DAILY_TIME_LIMIT, 끝 기록 없는 대화는 흐른 시간 최대 15분, students daily_limit_min이 기본값보다 먼저) + 대화 최대 시간(limit_sec = 하루 시간·예산·15분 중 가장 짧은 값, limit_kind daily·budget·session) ③ 발음 코칭 하루 횟수(오늘 줄만, 학생마다, AI가 실패한 것도 셈, 한도면 DAILY_PRON_LIMIT·AI 안 부름) ④ 일본어 자막 도우미(대화당 80줄, 81번째 GLOSS_LIMIT·AI 안 부름, 대화마다 따로, 예산에 막혀도 한 줄로 셈, 영어는 NO_PROMPT)
 - 확인: 네 한도를 하나씩 일부러 끈 Code.gs 복사본으로 돌려 test146이 모두 실패하는 것을 봄 (시험이 실제로 한도를 지킴)
+
+## v1.65 (2026-12-04) · 서버 v0.79
+- 147단계: 피드백 글 규칙·너그러운 피드백을 시트로 (중간 점검 R2, intent/2026-12-04-feedback-addons-to-sheet.md). 피드백 지시문 끝에 코드가 붙이던 두 묶음을 prompts 탭에서 고칠 수 있게 했다 (배포 없이). 문장은 그대로라 AI에 가는 글은 v0.78과 글자 하나까지 같다
+- 서버 v0.79: prompts 탭 새 줄 addon-writing-v1(모든 피드백, {lang}·{a_lang}을 과정에 맞게) · addon-gentle-v1(gentle 챕터). setup이 지금 문장으로 만든다. withWritingRules_·withGentle_이 이 줄을 읽고, 없거나 꺼져 있으면 붙이지 않는다. 피드백 지시문 만들기를 feedbackSystem_으로 떼어 냄. 편집기 함수 showFeedbackPrompt()(공개 영어 보통·gentle 챕터의 피드백 지시문 전체를 실행 기록에, AI 안 부름)
+- 그대로: 체크리스트 판단·대화 모드·발음 코칭 단계·학생 소개 덧붙임은 코드에 (docs/content-guide.md에 위치)
+- 문서: docs/content-guide.md '피드백 덧붙임 두 줄'
+- 시험: tests/test147.js (이미 쓰던 시트에 setup → 두 줄 한 번만, 영어 보통(체크리스트)·영어 gentle·일본어(학생 소개)의 지시문이 v0.78과 같음, 끄면 그 규칙만 빠짐, 고친 문장이 감, showFeedbackPrompt). test96·test101의 'setup이 더하는 지시문' 확인을 addon 두 줄까지 받게 고침
+- 배포: Code.gs 붙여 넣기 → 저장 → setup() 실행(새 두 줄) → 새 버전 배포. setup 전에 배포하면 그사이 피드백에 두 규칙이 빠진다

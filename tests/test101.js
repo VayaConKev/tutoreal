@@ -44,7 +44,9 @@ function world(code) {
 const now = world(CODE);
 const prev = world(baseline(BASE));
 // 배포 뒤 setup을 다시 돌려도 남은 중국어 줄은 그대로 (선생님이 직접 지운다), 새로 더하지도 않는다
-assert.equal(now.tabs.prompts.length, old.tabs.prompts.length, 'setup이 지시문 줄을 더하거나 빼지 않음');
+assert.deepEqual(now.tabs.prompts.slice(0, old.tabs.prompts.length), old.tabs.prompts, 'setup이 있던 지시문 줄(중국어 포함)을 빼거나 바꾸지 않음');
+// 147단계부터 setup이 피드백 덧붙임 두 줄(addon-…)을 더한다. 그 밖의 줄(중국어 등)은 더하지 않는다
+assert.deepEqual(now.tabs.prompts.slice(old.tabs.prompts.length).map((r) => r[0]), ['addon-writing-v1', 'addon-gentle-v1'], '더해지는 것은 addon 두 줄뿐');
 // 설정 줄: 중국어 줄은 그대로 남고, 새로 더해지는 줄(102단계 learning_path_published 등)에 중국어 설정은 없다
 const addedSettings = now.tabs.settings.slice(old.tabs.settings.length).map((r) => String(r[0]));
 assert.deepEqual(now.tabs.settings.slice(0, old.tabs.settings.length), old.tabs.settings, '있던 설정 줄은 그대로');

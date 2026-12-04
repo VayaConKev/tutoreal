@@ -114,7 +114,7 @@
  * 이 코드와 로그에는 절대 키를 적거나 출력하지 않는다.
  */
 
-const SERVER_VERSION = 'v0.78';
+const SERVER_VERSION = 'v0.79';
 
 // 탭 이름과 칸 이름. 앱 코드가 이 이름으로 데이터를 찾으므로 바꾸지 않는다 (추가는 가능).
 const SCHEMA = {
@@ -352,6 +352,37 @@ const JA_PRON_PROMPT_V1 = [
   'Do not judge pitch accent unless it changes the meaning. Only report a problem when you clearly hear it. Be honest but encouraging. Do not invent problems. If the audio is silent or not speech, overall is "retry" and say so in message.'
 ].join('\n');
 
+// 피드백 덧붙임 (147단계, 서버 v0.79): 예전에는 코드(withWritingRules_·withGentle_)가 붙이던 문장. 이제 prompts 탭의 두 줄이 기준이고,
+// 아래는 setup이 처음 한 번 만드는 기본값이다. 시트에서 고친다. 의도: intent/2026-12-04-feedback-addons-to-sheet.md
+// addon-writing-v1: 모든 피드백 끝에 (63단계, 일본어 95단계). {lang} = English / Japanese, {a_lang} = an English / a Japanese
+const STT_NOTE = '발음이 명확하게 인식되지 않은 구간이 있어요. 아래 추천 표현을 참고해 조금 더 또렷하게 발음해 보세요.';
+const ADDON_WRITING_PROMPT_V1 = [
+  'Writing rules for every Korean sentence in the feedback (these come last and win over any rule above):',
+  '- Use only the polite 해요체 endings, for example "…했어요", "…해요", "…해 보세요". Never use 하십시오체 endings such as "…습니다", "…하셨습니다", "…하십시오". Keep the same 해요체 in summary, strengths, fixes and next_practice.',
+  '- summary: the first sentence must say concretely what the learner did in this talk (for example 호명, 본인 확인, 자세 안내, 검사 결과 설명) and encourage them.',
+  '  Never start the summary with a pointing word that has nothing to point to, such as 그렇게, 이렇게, 이 부분, 그 부분, 이것, 그것.',
+  '- Speech recognition: the learner\'s lines come from automatic speech recognition. Korean words that make no sense in this conversation',
+  '  (for example "스틸을 코스프레하고 스틸 카운트를") are almost always {lang} speech that was misheard, not Korean that the learner spoke.',
+  '  For such lines, never tell the learner to speak {lang} instead of Korean. Add a fix: "said" = the line as written, "better" = the {lang} sentence the learner most likely meant,',
+  '  "why" = "' + STT_NOTE + '"',
+  '  Only when the Korean clearly makes sense here (for example "잠시만요", "어떻게 말하지") did the learner really switch to Korean; then suggest {a_lang} way to say it.',
+  '  This replaces the earlier rule about Korean sentences.'
+].join('\n');
+// addon-gentle-v1: chapters 탭 feedback_style이 gentle인 챕터의 피드백에 (47단계). 총평은 세 가지 판단 중 하나 (선생님이 정한 두 문장 + 뜻이 통하지 않았을 때)
+const ADDON_GENTLE_PROMPT_V1 = [
+  'Feedback style for this lesson: GENTLE. The goal is to explain things simply so that a foreign patient can understand.',
+  'Judge mainly whether the meaning got across, not grammar. These rules come before the rules above.',
+  '- summary (1-2 Korean sentences): first say concretely what the learner explained (which result, in what simple words), then one of these three judgments:',
+  '  (a) the explanations were clear: say the meaning got across well, for example "위염 결과를 쉬운 말로 풀어 설명해서 의미가 충분히 통해요!"',
+  '  (b) some words were awkward or had small mistakes, but the patient could still understand, for example "용종을 작은 혹으로 풀어 설명했어요. 조금 어색한 표현도 있지만 이해하기에는 충분해요!"',
+  '  (c) an important part would be hard to understand: name that part, for example "식도염 결과를 안내했어요. 다만 \'esophagus\'를 풀어 주지 않아 수검자가 알아듣기 어려웠을 것 같아요."',
+  '  End with "아래 추천 표현도 참고해 보세요." Do not list what the learner did not say in the summary (the checklist shows it).',
+  '- strengths: praise clear, simple explanations and easy words.',
+  '- fixes: these are shown as recommended expressions, not as mistakes. Choose lines where a simpler or more natural sentence would help.',
+  '  Skip small grammar or word-choice errors when the meaning was clear. "why": one short, kind Korean sentence about why the new sentence is easy to understand',
+  '  (for example: 더 쉬운 단어예요, 문장이 짧아서 알아듣기 쉬워요). Do not say the learner was wrong.'
+].join('\n');
+
 // 결과 약어 풀이 기본값 (병원 슬립 약어). 시트 settings 탭 slip_legend에서 고친다. 한글로 적는 결과(치질 등)는 풀이가 필요 없다.
 const SLIP_LEGEND_DEFAULT = 'S 표재성 위염 · A 위축성 위염 · E 미란성 위염 · R 역류성 식도염 · P 용종 · IM 장상피화생 · BG 담즙역류성위염 · ' +
   'LFG 임파여포성위염 · D 십이지장염 · GU 위궤양 · DU 십이지장궤양 · GU Scar 위궤양 반흔 · DU Scar 십이지장궤양 반흔 · ' +
@@ -386,7 +417,9 @@ const SEED = {
     ['ja-partner-v1', JA_PARTNER_PROMPT_V1, true],
     ['ja-gloss-v1', JA_GLOSS_PROMPT_V1, true],
     ['ja-feedback-v1', JA_FEEDBACK_PROMPT_V1, true],
-    ['ja-pron-v1', JA_PRON_PROMPT_V1, true]
+    ['ja-pron-v1', JA_PRON_PROMPT_V1, true],
+    ['addon-writing-v1', ADDON_WRITING_PROMPT_V1, true],   // 147단계: 피드백 글 규칙 (예전에는 코드에)
+    ['addon-gentle-v1', ADDON_GENTLE_PROMPT_V1, true]     // 147단계: 너그러운 피드백 (예전에는 코드에)
   ],
   // 문장 연습 초안 (Claude 작성) — 간호 현장에 맞는지 Kevin이 검토해 시트에서 고친다.
   drills: [
@@ -1067,48 +1100,27 @@ function isGentle_(chapter) {
 }
 
 /**
- * 너그러운 피드백 (47단계): 피드백 지시문 끝에 붙인다. 문법보다 '상대가 알아들을 수 있었나'를 본다.
- * 총평은 세 가지 문장 중 하나로 시작한다 (Kevin이 정한 두 문장 + 뜻이 통하지 않았을 때).
+ * 너그러운 피드백 (47단계): gentle 챕터의 피드백 지시문 끝에 붙인다. 문법보다 '상대가 알아들을 수 있었나'를 본다.
+ * 147단계 (서버 v0.79): 문장은 prompts 탭 addon-gentle-v1 줄 (기본값 ADDON_GENTLE_PROMPT_V1). 줄이 없거나 꺼져 있으면 붙이지 않는다.
  */
 function withGentle_(text) {
-  return text + '\n' + [
-    'Feedback style for this lesson: GENTLE. The goal is to explain things simply so that a foreign patient can understand.',
-    'Judge mainly whether the meaning got across, not grammar. These rules come before the rules above.',
-    '- summary (1-2 Korean sentences): first say concretely what the learner explained (which result, in what simple words), then one of these three judgments:',
-    '  (a) the explanations were clear: say the meaning got across well, for example "위염 결과를 쉬운 말로 풀어 설명해서 의미가 충분히 통해요!"',
-    '  (b) some words were awkward or had small mistakes, but the patient could still understand, for example "용종을 작은 혹으로 풀어 설명했어요. 조금 어색한 표현도 있지만 이해하기에는 충분해요!"',
-    '  (c) an important part would be hard to understand: name that part, for example "식도염 결과를 안내했어요. 다만 \'esophagus\'를 풀어 주지 않아 수검자가 알아듣기 어려웠을 것 같아요."',
-    '  End with "아래 추천 표현도 참고해 보세요." Do not list what the learner did not say in the summary (the checklist shows it).',
-    '- strengths: praise clear, simple explanations and easy words.',
-    '- fixes: these are shown as recommended expressions, not as mistakes. Choose lines where a simpler or more natural sentence would help.',
-    '  Skip small grammar or word-choice errors when the meaning was clear. "why": one short, kind Korean sentence about why the new sentence is easy to understand',
-    '  (for example: 더 쉬운 단어예요, 문장이 짧아서 알아듣기 쉬워요). Do not say the learner was wrong.'
-  ].join('\n');
+  const row = activePrompt_('addon-gentle');
+  return row && String(row.text).trim() ? text + '\n' + String(row.text) : text;
 }
 
 /**
- * 피드백 글 규칙 (63단계): 모든 피드백 지시문 끝에 붙인다 (시트의 지시문은 그대로).
- * 어투는 해요체로, 총평은 지시어 없이 이번에 한 일을 짚으며 시작. 영어 과정은 받아쓰기 오류를 한국어로 말한 것으로 오해하지 않게.
- * 일본어 과정도 같은 규칙을 일본어로 (95단계).
+ * 피드백 글 규칙 (63단계): 모든 피드백 지시문 끝에 붙인다. 어투는 해요체로, 총평은 지시어 없이 이번에 한 일을 짚으며 시작,
+ * 받아쓰기 오류를 한국어로 말한 것으로 오해하지 않게. 일본어 과정도 같은 규칙을 일본어로 (95단계).
+ * 147단계 (서버 v0.79): 문장은 prompts 탭 addon-writing-v1 줄 (기본값 ADDON_WRITING_PROMPT_V1). {lang}·{a_lang}을 과정에 맞게 바꾼다.
+ * 줄이 없거나 꺼져 있으면 붙이지 않는다.
  */
-const STT_NOTE = '발음이 명확하게 인식되지 않은 구간이 있어요. 아래 추천 표현을 참고해 조금 더 또렷하게 발음해 보세요.';
 function withWritingRules_(text, course) {
+  const row = activePrompt_('addon-writing');
+  if (!row || !String(row.text).trim()) return text;
   const lang = course === 'ja' ? 'Japanese' : 'English';
-  const rules = [
-    'Writing rules for every Korean sentence in the feedback (these come last and win over any rule above):',
-    '- Use only the polite 해요체 endings, for example "…했어요", "…해요", "…해 보세요". Never use 하십시오체 endings such as "…습니다", "…하셨습니다", "…하십시오". Keep the same 해요체 in summary, strengths, fixes and next_practice.',
-    '- summary: the first sentence must say concretely what the learner did in this talk (for example 호명, 본인 확인, 자세 안내, 검사 결과 설명) and encourage them.',
-    '  Never start the summary with a pointing word that has nothing to point to, such as 그렇게, 이렇게, 이 부분, 그 부분, 이것, 그것.'
-  ];
-  rules.push(
-    '- Speech recognition: the learner\'s lines come from automatic speech recognition. Korean words that make no sense in this conversation',
-    '  (for example "스틸을 코스프레하고 스틸 카운트를") are almost always ' + lang + ' speech that was misheard, not Korean that the learner spoke.',
-    '  For such lines, never tell the learner to speak ' + lang + ' instead of Korean. Add a fix: "said" = the line as written, "better" = the ' + lang + ' sentence the learner most likely meant,',
-    '  "why" = "' + STT_NOTE + '"',
-    '  Only when the Korean clearly makes sense here (for example "잠시만요", "어떻게 말하지") did the learner really switch to Korean; then suggest ' + (lang === 'English' ? 'an' : 'a') + ' ' + lang + ' way to say it.',
-    '  This replaces the earlier rule about Korean sentences.'
-  );
-  return text + '\n' + rules.join('\n');
+  return text + '\n' + String(row.text)
+    .replace(/\{lang\}/g, lang)
+    .replace(/\{a_lang\}/g, (lang === 'English' ? 'an ' : 'a ') + lang);
 }
 
 /** settings 탭을 {key: value} 로 읽는다. */
@@ -1527,6 +1539,25 @@ function patientInstruction_(prompt, chapter, sc, student, mode) {
 }
 
 /** 편집기에서 실행: answers를 채운 첫 시나리오로 대본·큐카드·자유 세 모드의 지시문 전체를 실행 기록에 보여 준다 (AI를 부르지 않음, 비용 없음) */
+/**
+ * 편집기에서 실행 (147단계): 피드백 지시문 전체를 실행 기록에 보여 준다. 공개된 영어 보통 챕터 하나와 gentle 챕터 하나(있으면).
+ * prompts 탭 addon-writing-v1·addon-gentle-v1을 고친 뒤 AI에 무엇이 가는지 확인한다. AI를 부르지 않아 비용이 없다.
+ */
+function showFeedbackPrompt() {
+  const scenarios = readTable_('scenarios').filter(function (s) { return isTrue_(s.active); });
+  const chapters = readTable_('chapters').filter(function (c) {
+    return courseOf_(c) === 'en' && isTrue_(c.published) && scenarios.some(function (s) { return String(s.chapter_id) === String(c.chapter_id); });
+  });
+  const picks = [chapters.filter(function (c) { return !isGentle_(c); })[0], chapters.filter(isGentle_)[0]].filter(Boolean);
+  if (!picks.length) { console.log('켜진 시나리오가 있는 공개 영어 챕터가 없어요.'); return; }
+  picks.forEach(function (c) {
+    const sc = scenarios.filter(function (s) { return String(s.chapter_id) === String(c.chapter_id); })[0];
+    const built = feedbackSystem_(c, sc, null);
+    console.log('===== ' + c.chapter_id + ' · ' + (built && built.gentle ? '너그러운 피드백(gentle)' : '보통 피드백') + ' · 시나리오 ' + sc.scenario_id + ' =====\n' +
+      (built ? built.text : '피드백 지시문(prompts 탭 feedback-…)이 없어요.'));
+  });
+}
+
 function showModePrompt() {
   const sc = readTable_('scenarios').filter(function (s) { return isTrue_(s.active) && String(s.answers || '').trim(); })[0];
   if (!sc) { console.log('answers 칸을 채운 켜진 시나리오가 없어요. scenarios 탭의 answers 칸을 먼저 채워 주세요.'); return; }
@@ -1820,14 +1851,14 @@ function cleanLines_(lines) {
     .filter(function (l) { return l.text; });
 }
 
-function makeFeedback_(chapter, scenario, lines, student) {
-  if (!lines.some(function (l) { return l.who === 'me'; })) return { ok: false, error: 'NO_TALK' };
-
+/**
+ * 피드백 지시문 전체 (147단계에서 makeFeedback_에서 떼어 냄 — showFeedbackPrompt도 같이 쓴다).
+ * prompts 탭 피드백 지시문 + 학생 소개 + 체크리스트 + (gentle이면 addon-gentle) + addon-writing. 과정의 지시문이 없으면 null
+ */
+function feedbackSystem_(chapter, scenario, student) {
   const course = courseOf_(chapter);
   const prompt = coursePrompt_('feedback', course);
-  if (!prompt) return { ok: false, error: 'NO_PROMPT' };
-  const ja = course === 'ja';
-
+  if (!prompt) return null;
   const keywords = String(chapter.keywords || '').split(',').map(function (k) { return k.trim(); }).filter(Boolean);
   const system = String(prompt.text)
     .replace(/\{goal\}/g, String(chapter.goal || ''))
@@ -1839,7 +1870,19 @@ function makeFeedback_(chapter, scenario, lines, student) {
   const checklist = checklistFor_(checklistOf_(chapter), scenario);
   const gentle = isGentle_(chapter);
   const base = withChecklist_(withLearner_(system, student), checklist, gentle);
-  const systemFull = withWritingRules_(gentle ? withGentle_(base) : base, course);
+  return { text: withWritingRules_(gentle ? withGentle_(base) : base, course), checklist: checklist, gentle: gentle, course: course, keywords: keywords };
+}
+
+function makeFeedback_(chapter, scenario, lines, student) {
+  if (!lines.some(function (l) { return l.who === 'me'; })) return { ok: false, error: 'NO_TALK' };
+
+  const built = feedbackSystem_(chapter, scenario, student);
+  if (!built) return { ok: false, error: 'NO_PROMPT' };
+  const ja = built.course === 'ja';
+  const keywords = built.keywords;
+  const checklist = built.checklist;
+  const gentle = built.gentle;
+  const systemFull = built.text;
   const who = ['Nurse: ', 'Patient: '];
   const transcript = 'Transcript:\n' + lines.map(function (l) { return (l.who === 'me' ? who[0] : who[1]) + l.text; }).join('\n');
 
