@@ -114,7 +114,7 @@
  * 이 코드와 로그에는 절대 키를 적거나 출력하지 않는다.
  */
 
-const SERVER_VERSION = 'v0.76';
+const SERVER_VERSION = 'v0.77';
 
 // 탭 이름과 칸 이름. 앱 코드가 이 이름으로 데이터를 찾으므로 바꾸지 않는다 (추가는 가능).
 const SCHEMA = {
@@ -1701,6 +1701,9 @@ function feedback_(code, sessionId, lines) {
   const cache = CacheService.getScriptCache();
   const cached = cache.get('fb_' + sessionId);
   if (cached) return { ok: true, feedback: JSON.parse(cached) };
+  // 144단계 (서버 v0.77): 이번 달 예산을 다 썼으면 AI를 부르지 않는다. 저장된 피드백(위)은 비용이 없어 그대로 준다.
+  // 실패 횟수에는 세지 않는다. 의도: intent/2026-12-04-feedback-budget.md
+  if (!budgetLeft_()) return { ok: false, error: 'MONTHLY_BUDGET' };
   // 같은 대화의 피드백을 다른 요청이 이미 만드는 중이면 (앱이 기다리다 포기한 뒤 '다시 시도' 등)
   // 새로 만들지 않고 그 결과를 기다린다. AI에 같은 일이 겹겹이 쌓이지 않게 (v0.36)
   if (!claimFeedback_(cache, sessionId)) return waitFeedback_(cache, sessionId);
@@ -2170,6 +2173,13 @@ function checkBudget_() {
   const remainingSec = Math.floor(left / perSec);
   if (remainingSec < 60) return { ok: false, error: 'MONTHLY_BUDGET' };
   return { ok: true, remainingSec: remainingSec };
+}
+
+/** 피드백용 예산 확인 (144단계): 이번 달 예상 비용이 예산보다 적으면 true. 대화(checkBudget_)와 달리 '다 쓴 뒤'에만 막는다 —
+    마지막 대화를 한 학생도 그 대화의 피드백은 받게 */
+function budgetLeft_() {
+  const r = rates_();
+  return monthSpent_(r) < r.budget;
 }
 
 /** 편집기에서 실행: 이번 달 예상 비용과 남은 예산을 보여 준다. */

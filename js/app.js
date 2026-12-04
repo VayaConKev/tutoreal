@@ -90,6 +90,10 @@ const LIMIT_TEXT = {
   session: '대화 한 번은 최대 15분이에요.'
 };
 const errorText = (err) => ERROR_TEXT[err.name] || ERROR_TEXT[err.message] || `연결에 문제가 있어요. (${err.message})`;
+// 144단계: 피드백이 예산 때문에 막혔을 때 (서버 v0.77). 다시 눌러도 같은 답이라 '다시 시도'를 숨긴다
+const FEEDBACK_BUDGET_TEXT = '이번 달 AI 사용량을 모두 써서 피드백을 만들 수 없어요. 선생님께 알려 주세요.';
+const feedbackErrorText = (err) => (err && err.message === 'MONTHLY_BUDGET' ? FEEDBACK_BUDGET_TEXT : errorText(err));
+const feedbackNoRetry = (err) => !!err && (err.message === 'FEEDBACK_LIMIT' || err.message === 'MONTHLY_BUDGET');
 
 // 탭 바: 화면마다 어느 탭에 속하는지. 여기에 없는 화면(로그인, 대화, 돌아보기, 문장 연습)에서는 탭 바를 숨긴다.
 const TAB_OF = {
@@ -1255,8 +1259,8 @@ function loadFeedback(data) {
     .catch((err) => {
       console.warn(err);
       if (review.data !== data) return;
-      box.innerHTML = busyArt(err) + `<p class="state">${escapeHtml(errorText(err))}</p>` +
-        (err.message === 'FEEDBACK_LIMIT' ? '' : '<button class="secondary" id="feedback-retry">다시 시도</button>') +
+      box.innerHTML = busyArt(err) + `<p class="state">${escapeHtml(feedbackErrorText(err))}</p>` +
+        (feedbackNoRetry(err) ? '' : '<button class="secondary" id="feedback-retry">다시 시도</button>') +
         // 이번에 못 받아도 끝이 아니라는 안내 (40단계): 기록은 '완료' 때 저장되고, 내 기록에서 다시 받을 수 있다
         '<p class="hint fb-later">\'완료\'를 누르면 이 대화가 \'내 기록\'에 저장돼요. 나중에 \'내 기록\'에서 피드백을 다시 받을 수 있어요.</p>';
       const retry = $('#feedback-retry');
@@ -2042,7 +2046,7 @@ let recordChapterId = '';   // 지금 열린 기록의 챕터 (82단계, 이어�
 function showRecordNoFeedback(e, message = '', err = null) {
   const box = $('#record-feedback');
   box.innerHTML = `${busyArt(err)}<p class="state">${escapeHtml(message || '이 대화는 아직 피드백이 없어요.')}</p>
-    ${e.sessionId ? `<button class="primary" id="record-fb-get">${message ? '다시 시도' : '피드백 받기'}</button>` : ''}`;
+    ${e.sessionId && !(err && err.message === 'MONTHLY_BUDGET') ? `<button class="primary" id="record-fb-get">${message ? '다시 시도' : '피드백 받기'}</button>` : ''}`;   // 144단계: 예산이면 다시 시도 없음
   const btn = $('#record-fb-get');
   if (btn) btn.addEventListener('click', () => getRecordFeedback(e));
 }
@@ -2074,7 +2078,7 @@ async function getRecordFeedback(e) {
     $('#record-head .talk-meta').textContent = recordMeta(e);
   } catch (err) {
     console.warn(err);
-    if (recordOpen === e.sessionId) showRecordNoFeedback(e, errorText(err), err);
+    if (recordOpen === e.sessionId) showRecordNoFeedback(e, feedbackErrorText(err), err);
   } finally {
     stop();
   }
