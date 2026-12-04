@@ -323,6 +323,7 @@ async function enter(code, auto = false) {
     const { name, role, avatar, course, server, badge, nextClass } = await login(code);
     passRetry.n = 0;
     setPassState('');
+    resetAudio();   // 143단계: 코드 오류로 꺼진 AI 음성을 다시 켠다
     // 124단계: 자동 체크인을 켠 사람만 기기에 코드를 남긴다. 출입증 정보는 늘 남겨 다음에 '다시 온 학생'으로
     keepCode(code, loadAuto());
     const b = badge || {};
@@ -511,7 +512,7 @@ function openChapter(id) {
   // 접기 줄 이름 (v1.37): 안에 무엇이 있는지 그대로. 체크리스트가 있는 챕터는 체크리스트까지
   $('#detail-more-label').textContent = list.length ? '목표·단어·체크리스트 보기' : '목표·핵심 단어 보기';
   currentChapter = c;
-  queueAudio(chapterAudioTexts(c));   // 140단계: 이 챕터의 AI 음성을 미리 받아 둔다
+  queueAudio(chapterAudioTexts(c), { fresh: true });   // 140단계: 이 챕터의 AI 음성을 미리 받아 둔다 (143단계: '없음'이던 글도 다시 묻는다)
   $('#detail-checklist').innerHTML = list.map((item) => `<li>
     <span class="ck-ko">${escapeHtml(item.text)}${checklistTags(item)}</span>
     ${checklistTarget(item)}</li>`).join('');
@@ -2932,17 +2933,25 @@ function stopSpeech() {
    선생님이 시트 메뉴 '음성 만들기'로 만든 음성(서버 v0.73 'audio')을 영어 과정에서 쓴다.
    챕터를 열면 그 챕터의 문장·핵심 단어, 홈에서는 오늘의 단어를 6개씩 미리 받아 휴대폰(Cache Storage)에 저장한다.
    아이폰은 누르는 순간에 재생해야 소리가 나므로, 누를 때는 이미 받아 둔 것만 튼다. 아직 없으면 그때는 휴대폰 음성으로 읽고 받아 둔다.
-   목소리가 바뀌면(서버 voice) 저장한 음성을 지운다. 서버가 없거나 예전 서버면 이번 접속 동안 끄고 휴대폰 음성만 쓴다. */
+   목소리가 바뀌면(서버 voice) 저장한 음성을 지운다. 예전 서버면 이번 접속 동안 끄고 휴대폰 음성만 쓴다.
+   143단계: 휴대폰에 저장한 음성은 서버 확인을 기다리지 않고 먼저 꺼낸다. 서버 요청이 실패하면 끄지 않고 잠시 뒤 다시 묻는다.
+   '음성 없음'은 5분만 기억하고, 챕터를 다시 열면 바로 다시 묻는다. */
 const AUDIO_CACHE = 'tutoreal-audio';
 const AUDIO_VOICE_KEY = 'tutoreal.audioVoice';
 const AUDIO_BATCH = 6;   // 서버가 한 번에 주는 수
+const AUDIO_MISSING_MS = 5 * 60 * 1000;   // 143단계: '음성 없음'을 기억하는 시간
+const AUDIO_RETRY_SEC = [5, 20, 60];      // 143단계: 실패하면 이만큼 뒤에 다시. 그다음 실패는 챕터를 열거나 듣기를 누를 때까지 쉰다
+// 143단계: 다시 물어도 같은 답이 오는 오류만 이번 접속 동안 끈다 (틀린 코드로 계속 물어 로그인 잠금 횟수를 늘리지 않게)
+const AUDIO_STOP_ERRORS = ['UNKNOWN_ACTION', 'INVALID_CODE', 'TOO_MANY_TRIES', 'BAD_REQUEST'];
 const audioNorm = (t) => String(t || '').replace(/\s+/g, ' ').trim();
 const audioReady = new Map();    // 글 → 재생할 주소(blob URL)
-const audioMissing = new Set();  // 서버에 음성이 없는 글 (이번 접속 동안 다시 묻지 않는다)
-const audioPending = new Set();  // 받는 중이거나 줄 선 글
+const audioMissing = new Map();  // 서버에 음성이 없는 글 → 들은 때(ms). 5분 동안만 다시 묻지 않는다 (143단계)
+const audioPending = new Set();  // 저장분을 찾는 중이거나, 받는 중이거나, 줄 선 글
 let audioQueue = [];
 let audioBusy = false;
-let audioOff = false;       // 예전 서버·오류: 이번 접속 동안 끔
+let audioOff = false;       // 예전 서버·코드 오류: 이번 접속 동안 끔 (다른 코드로 체크인하면 다시 켬)
+let audioFails = 0;         // 143단계: 연달아 실패한 횟수
+let audioRetryTimer = 0;    // 143단계: 다시 시도를 기다리는 중
 let audioChecked = false;   // 이번 접속에서 서버에 목소리를 한 번 물어봤나
 let audioEl = null;
 const audioKey = (voice, t) => new URL(`__audio/${encodeURIComponent(voice)}/${encodeURIComponent(t)}`, location.href).href;
@@ -2954,35 +2963,60 @@ function b64Blob(b64) {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new Blob([bytes], { type: 'audio/wav' });
 }
-/** 글 목록을 미리 받는다 (영어). 이미 있거나 없다고 들은 글은 건너뛴다 */
-function queueAudio(texts) {
-  if (audioOff || !loadCode()) return;
+/** '음성 없음'이라고 들은 지 5분이 안 됐나 (143단계). 지났으면 기록을 지운다 */
+function audioIsMissing(t) {
+  const at = audioMissing.get(t);
+  if (at === undefined) return false;
+  if (Date.now() - at < AUDIO_MISSING_MS) return true;
+  audioMissing.delete(t);
+  return false;
+}
+/** 다른 코드로 체크인했을 때 (143단계): 끈 것과 실패 횟수를 처음으로 */
+function resetAudio() {
+  audioOff = false;
+  audioFails = 0;
+  if (audioRetryTimer) { clearTimeout(audioRetryTimer); audioRetryTimer = 0; }
+}
+/** 글 목록을 미리 받는다 (영어). 이미 있거나 없다고 들은 글은 건너뛴다.
+    fresh: 챕터를 열 때 — 그 글들의 '음성 없음' 기록을 지우고 다시 묻는다 (143단계) */
+function queueAudio(texts, { fresh = false } = {}) {
+  if (!loadCode()) return;
+  const want = [];
   (texts || []).map(audioNorm).forEach((t) => {
-    if (t && t.length <= 300 && !audioReady.has(t) && !audioMissing.has(t) && !audioPending.has(t)) { audioPending.add(t); audioQueue.push(t); }
+    if (!t || t.length > 300) return;
+    if (fresh) audioMissing.delete(t);
+    if (!audioReady.has(t) && !audioIsMissing(t) && !audioPending.has(t)) { audioPending.add(t); want.push(t); }
   });
+  if (audioFails > AUDIO_RETRY_SEC.length) audioFails = 0;   // 쉬던 중이면 지금 다시 해 본다
+  loadSavedAudio(want);
+}
+/** 143단계: 휴대폰에 저장한 음성(지난번 목소리)을 서버를 기다리지 않고 먼저 꺼낸다. 없는 글만 서버 줄에 세운다 */
+async function loadSavedAudio(texts) {
+  const voice = audioVoice();
+  const store = voice && texts.length ? await audioStore() : null;
+  for (const t of texts) {
+    const hit = store ? await store.match(audioKey(voice, t)).catch(() => null) : null;
+    const blob = hit ? await hit.blob().catch(() => null) : null;
+    // 꺼내는 사이에 목소리가 바뀌었으면 예전 목소리 음성은 쓰지 않는다
+    if (blob && audioVoice() === voice) { audioReady.set(t, URL.createObjectURL(blob)); audioPending.delete(t); }
+    else if (audioOff) audioPending.delete(t);
+    else audioQueue.push(t);
+  }
   if (!audioChecked && !audioQueue.length && !audioBusy) audioQueue.push('');   // 모두 저장돼 있어도 한 번은 목소리가 바뀌었는지 묻는다
   runAudioQueue();
 }
 async function runAudioQueue() {
-  if (audioBusy || audioOff) return;
+  if (audioBusy || audioOff || audioRetryTimer || audioFails > AUDIO_RETRY_SEC.length) return;
   audioBusy = true;
+  let batch = [];
   try {
     while (audioQueue.length && !audioOff) {
-      const store = await audioStore();
-      let batch = audioQueue.splice(0, AUDIO_BATCH).filter(Boolean);
-      // 휴대폰에 저장한 것부터 (지난번 목소리로)
-      const voice = audioVoice();
-      if (store && voice) {
-        const left = [];
-        for (const t of batch) {
-          const hit = await store.match(audioKey(voice, t)).catch(() => null);
-          if (hit) { audioReady.set(t, URL.createObjectURL(await hit.blob())); audioPending.delete(t); } else left.push(t);
-        }
-        batch = left;
-      }
+      batch = audioQueue.splice(0, AUDIO_BATCH).filter(Boolean);
       if (!batch.length && audioChecked) continue;
+      const voice = audioVoice();
       const { audio, voice: now } = await getAudio(loadCode(), batch);
       audioChecked = true;
+      audioFails = 0;
       if (now !== voice) {
         // 목소리가 바뀌었다: 예전 목소리로 저장한 음성을 지우고, 이미 꺼낸 것도 다시 받는다
         try { localStorage.setItem(AUDIO_VOICE_KEY, now); } catch { /* 괜찮음 */ }
@@ -2996,17 +3030,31 @@ async function runAudioQueue() {
       for (const t of batch) {
         audioPending.delete(t);
         const b64 = audio[t];
-        if (!b64) { audioMissing.add(t); continue; }
+        if (!b64) { audioMissing.set(t, Date.now()); continue; }
         const blob = b64Blob(b64);
         audioReady.set(t, URL.createObjectURL(blob));
         if (fresh && now) await fresh.put(audioKey(now, t), new Response(blob, { headers: { 'Content-Type': 'audio/wav' } })).catch(() => {});
       }
+      batch = [];
     }
   } catch (err) {
-    console.warn('AI 음성을 받지 못함 — 이번 접속은 휴대폰 음성으로', err);
-    audioOff = true;
-    audioQueue.forEach((t) => audioPending.delete(t));
-    audioQueue = [];
+    if (AUDIO_STOP_ERRORS.includes(err.message)) {
+      console.warn('AI 음성을 쓸 수 없음 — 이번 접속은 휴대폰 음성으로', err);
+      audioOff = true;
+      batch.concat(audioQueue).forEach((t) => audioPending.delete(t));
+      audioQueue = [];
+    } else {
+      // 143단계: 시간 초과·신호 끊김·서버 오류는 끄지 않는다. 실패한 묶음을 줄 앞으로 돌려놓고 잠시 뒤 다시
+      audioFails++;
+      audioQueue = (batch.length ? batch : (audioChecked ? [] : [''])).concat(audioQueue);
+      const sec = AUDIO_RETRY_SEC[audioFails - 1];
+      if (sec) {
+        console.warn(`AI 음성을 받지 못함 — ${sec}초 뒤 다시`, err);
+        audioRetryTimer = setTimeout(() => { audioRetryTimer = 0; runAudioQueue(); }, sec * 1000);
+      } else {
+        console.warn('AI 음성을 받지 못함 — 챕터를 열거나 듣기를 누를 때 다시', err);
+      }
+    }
   } finally {
     audioBusy = false;
   }

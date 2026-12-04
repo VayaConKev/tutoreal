@@ -114,7 +114,7 @@
  * 이 코드와 로그에는 절대 키를 적거나 출력하지 않는다.
  */
 
-const SERVER_VERSION = 'v0.75';
+const SERVER_VERSION = 'v0.76';
 
 // 탭 이름과 칸 이름. 앱 코드가 이 이름으로 데이터를 찾으므로 바꾸지 않는다 (추가는 가능).
 const SCHEMA = {
@@ -3157,10 +3157,15 @@ function audioFor_(code, texts) {
     const row = rows.filter(function (a) { return audioText_(a.text) === t; }).pop();
     audio[t] = null;
     if (!row) return;
-    try {
-      audio[t] = Utilities.base64Encode(DriveApp.getFileById(String(row.file_id).trim()).getBlob().getBytes());
-    } catch (err) {
-      console.error('음성 파일을 읽지 못함 (audio 탭 file_id 확인): ' + err);
+    // 143단계 (서버 v0.76): 드라이브는 가끔 잠깐 실패한다 → 0.5초 쉬고 한 번 더 읽는다. 그래도 안 되면 null (앱이 5분 뒤 다시 묻는다)
+    for (let tries = 1; tries <= 2; tries++) {
+      try {
+        audio[t] = Utilities.base64Encode(DriveApp.getFileById(String(row.file_id).trim()).getBlob().getBytes());
+        return;
+      } catch (err) {
+        if (tries < 2) { Utilities.sleep(500); continue; }
+        console.error('음성 파일을 읽지 못함 (audio 탭 file_id 확인): ' + err);
+      }
     }
   });
   return { ok: true, audio: audio, voice: voice };
