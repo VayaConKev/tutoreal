@@ -27,10 +27,11 @@ const now = world(CODE);
 const prev = world(baseline(BASE));
 
 // ① setup: scenarios에 answers·variants, sessions에 mode (기존 칸 순서 그대로, 두 번 돌려도 그대로)
-assert.deepEqual(now.tabs.scenarios[0], scenariosHead.concat(['answers', 'variants']));
+// 153단계부터 맨 오른쪽에 call_name이 더 붙는다 (test153). 여기서는 answers·variants까지만 본다
+assert.deepEqual(now.tabs.scenarios[0].slice(0, scenariosHead.length + 2), scenariosHead.concat(['answers', 'variants']));
 assert.deepEqual(now.tabs.sessions[0], sessionsHead.concat(['mode']));
 now.run('setup');
-assert.equal(now.tabs.scenarios[0].length, scenariosHead.length + 2); assert.equal(now.tabs.sessions[0].length, sessionsHead.length + 1);
+assert.equal(now.tabs.scenarios[0].length, scenariosHead.length + 3);   // answers · variants · call_name(153단계) assert.equal(now.tabs.sessions[0].length, sessionsHead.length + 1);
 console.log('setup: scenarios에 answers·variants, sessions에 mode (두 번 돌려도 그대로)');
 
 const post = (w, b) => w.run('doPost', { postData: { contents: JSON.stringify(b) } }).body;

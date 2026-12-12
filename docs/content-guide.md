@@ -92,7 +92,7 @@ Tutoreal의 교과서 내용은 **모두 구글 시트(Tutoreal DB)에만** 있�
 
 ## 4. scenarios 탭
 
-칸 순서: `scenario_id` `chapter_id` `name` `sex` `dob` `country` `exam` `twist` `level` `active` `slip` `answers` `variants`
+칸 순서: `scenario_id` `chapter_id` `name` `sex` `dob` `country` `exam` `twist` `level` `active` `slip` `answers` `variants` `call_name`
 
 대화를 시작할 때 그 챕터의 active 시나리오 중 하나를 **무작위로** 고른다. 챕터마다 2~3개를 두면 매번 조금씩 다르다.
 
@@ -111,6 +111,7 @@ Tutoreal의 교과서 내용은 **모두 구글 시트(Tutoreal DB)에만** 있�
 | slip | 검사 결과 슬립 (선택). `검사 수면 결과` 순서로 띄어 쓴다 — 아래 참고. 비우면 슬립 없이 바로 대화 |
 | answers | AI 수검자 기본 답 (105단계, 선택). **한 칸 안에 한 줄에 하나** `문장 번호: 대답`. 번호는 drills의 drill_id 끝 (예: `d02: Lucas Martin.`). 번호 없는 줄은 그 밖의 기본 사실 (예: `I have no allergies.`). 비우면 어느 대화 모드든 지금과 같다 |
 | variants | AI 수검자 변형 목록 (105단계, 선택). 한 칸 안에 한 줄에 하나, **영어로 AI에게 주는 지시** (예: `Say "Sorry?" once when the nurse calls you.`). 큐카드 대화에서 한 번쯤, 자유 대화에서 가끔 쓴다 |
+| call_name | 부를 이름 (153단계, 선택). 문장 속 `{…\|call}` 표시에 들어간다 (예: `Mr. Tan`, `佐藤さん`). 비우면 영어는 성별 호칭 + 이름 마지막 단어(`Ms. Hsu`), 성별도 비면 전체 이름 / 일본어는 이름 첫 단어 + さん(`Satoさん`). 성이 앞에 오는 이름(예: Jason Tan Wei Ming)이나 일본어 한자 이름은 꼭 채운다. 채우면 `surname`·`spell` 표시도 여기서 호칭(Mr./Ms./Mrs./Miss)과 さん을 뗀 부분을 쓴다 |
 
 **slip (검사 결과 슬립)**
 - 검사실 간호사가 적어 회복실 간호사에게 주는 결과 종이를 화면에 보여 준다. 슬립이 있는 시나리오는 대화 전에 슬립을 먼저 보여 주고, 학생이 **말하기 시작**을 누를 때 수검자와 연결한다 (10분 안에 누르지 않으면 다시 시작).
@@ -146,6 +147,19 @@ Tutoreal의 교과서 내용은 **모두 구글 시트(Tutoreal DB)에만** 있�
 - 묶음은 수업 흐름대로 3~7문장씩. 묶음 순서는 그 묶음의 첫 문장의 order 순서다.
 - 학습 단계 유도(문장 연습 3단계 → AI 대화 3단계 흐름)를 누구에게 보일지는 settings 탭 `learning_path_published`: `preview`(처음 값, 선생님·테스터만) → 시험해 본 뒤 `TRUE`(모든 학생) / `FALSE`(아무에게도).
 - **일본어 pron**: 문장 전체의 로마자 (꼭 채운다). sentence의 빈칸과 **같은 부분을 [대괄호]**로 감싼다: sentence `[お名前]をお願いします。` → pron `[Onamae] o onegai shimasu.` 1단계에서 빈칸을 뺀 로마자가 문장 아래에 보이고, 힌트가 빈칸 부분의 로마자가 된다 (대괄호가 없으면 둘 다 안 보임). 발음 코칭에는 대괄호를 빼고 쓴다.
+**수검자 표시 `{원래 글자|종류}` (153단계)**
+- 문장에 수검자의 이름·생년월일이 들어가면, 원래 글자를 둔 채 그 부분만 `{원래 글자|종류}`로 감싼다. 대화에서는 그 대화의 수검자 값으로 바뀐다.
+  - 예: `{Mr. Martin|call}, please [come over] here.` → Kelly Hsu와 대화하면 대본 카드에 `Ms. Hsu, please come over here.`
+  - 예: `Your date of birth is {May 11th, 2003|dob}. [Is that right]?` / `{田中さん|call}、[こちらへどうぞ]。`
+- 종류는 다섯 개: `call`(부를 이름, scenarios의 call_name) · `name`(전체 이름) · `surname`(성) · `spell`(성 철자, `M-A-R-T-I-N`) · `dob`(생년월일, 영어 `May 11th, 2003` / 일본어 `2003年5月11日`).
+- 바뀌는 곳: 대본 카드, AI 수검자에게 주는 기본 답 목록, 대화 전 '내 첫 대사 미리 보기', chapters 탭 `scene`(같은 표시를 쓸 수 있다).
+- 그대로인 곳: 문장 연습 화면·읽어 주는 음성·발음 채점은 표시만 벗긴 원래 문장(`Mr. Martin, please [come over] here.`)을 쓴다. 음성 파일은 이 글자로 찾으므로 표시를 붙여도 새로 만들지 않는다.
+- 대괄호와 같이 써도 된다: `[{Mr. Martin|call}]`(빈칸 안)이나 `{[Mr. Martin]|call}` 모두 문장 연습에서는 빈칸 `Mr. Martin`, 대본에서는 대괄호 없이 `Ms. Hsu`.
+- **날짜 모양만 보고 바꾸지 않는다.** 표시가 없는 이름·날짜는 그대로다 (예: 지난 검사 날짜 `March 3rd, 2024`는 표시하지 않으면 그대로).
+- 모르는 종류(`{abc|foo}`)나 값이 없을 때(생년월일 빈칸 등)는 원래 글자. 일본어 과정인지는 챕터의 `course` 칸으로 정한다.
+- answers·variants·twist는 그 수검자 자신의 정보라 표시하지 않는다 (예: `d02: Lucas Martin.`).
+- 표시를 붙이거나 바꾼 뒤에는 선생님 코드로 대본 모드를 열어 미리 보기와 대본 카드를 본다.
+
 - 일본어 로마자 형식: 헵번식, 소리 나는 대로, 낱말마다 띄어 쓰기, 조사 は·を·へ는 wa·o·e, 장음은 ō·ū처럼 위에 줄 (えい는 ei, いい는 ii), 작은 っ는 자음 겹쳐 쓰기(kitte), 문장 첫 글자와 이름은 대문자, 문장부호는 . , ?
 
 ### 오늘의 단어 (words 탭)

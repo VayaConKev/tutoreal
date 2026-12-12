@@ -988,7 +988,9 @@ function renderTalkBrief() {
   let preview = '';
   if (mode === 'free') preview = '<p class="brief-free">화면에 대사는 나오지 않고, 힌트 버튼만 있어요.</p>';
   else if (pick.length) {
-    preview = `<ol class="brief-lines">${pick.map((d) => `<li>${escapeHtml(mode === 'cue' ? (d.cue || d.situation) : plainSentence(d.sentence))}</li>`).join('')}</ol>`;
+    // 153단계: 수검자 표시({Mr. Martin|call} 등)가 있던 문장은 서버가 이 수검자로 바꿔 보낸 글(p.lines), 없으면 원래 문장
+    const filled = (p && p.lines) || {};
+    preview = `<ol class="brief-lines">${pick.map((d) => `<li>${escapeHtml(mode === 'cue' ? (d.cue || d.situation) : (filled[d.drill_id] || plainSentence(d.sentence)))}</li>`).join('')}</ol>`;
   }
   box.innerHTML = `<p class="brief-mode">${PATH_INFO[mode].name}</p>
     <p class="brief-desc">${TALK_DESC[mode]}</p>

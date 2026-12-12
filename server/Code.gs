@@ -114,7 +114,7 @@
  * 이 코드와 로그에는 절대 키를 적거나 출력하지 않는다.
  */
 
-const SERVER_VERSION = 'v0.79';
+const SERVER_VERSION = 'v0.80';
 
 // 탭 이름과 칸 이름. 앱 코드가 이 이름으로 데이터를 찾으므로 바꾸지 않는다 (추가는 가능).
 const SCHEMA = {
@@ -128,7 +128,8 @@ const SCHEMA = {
   // answers (105단계): AI 수검자 기본 답, 한 줄에 하나 '문장 번호: 대답' (번호 = drills의 drill_id 끝, 예: d04: No, I don't.).
   //   대본·큐카드 대화에서 이 답 위주로 말한다. 비우면 어느 모드든 지금과 같다.
   // variants (105단계): AI 수검자 변형 목록, 한 줄에 하나 (영어 지시). 큐카드 대화에서 한 번쯤, 자유 대화에서 가끔 쓴다. 대본 대화에서는 쓰지 않는다.
-  scenarios:      ['scenario_id', 'chapter_id', 'name', 'sex', 'dob', 'country', 'exam', 'twist', 'level', 'active', 'slip', 'answers', 'variants'],
+  // call_name (153단계): 문장 속 {…|call} 표시에 들어갈 부를 이름 (예: Mr. Tan, 佐藤さん). 비우면 성별 호칭 + 성 (fillMarks_ 참고)
+  scenarios:      ['scenario_id', 'chapter_id', 'name', 'sex', 'dob', 'country', 'exam', 'twist', 'level', 'active', 'slip', 'answers', 'variants', 'call_name'],
   prompts:        ['prompt_id', 'text', 'active'],
   // profile: 학생 소개 (이름·회사·하는 일 등 사실). AI 상대의 힌트와 피드백 예문이 이 사실로 문장을 만든다. 시트에만 둔다.
   students:       ['student_id', 'display_name', 'access_code', 'status', 'daily_limit_min', 'created_at', 'role', 'avatar', 'course', 'profile', 'badge_dept', 'badge_role', 'badge_no'],
@@ -423,11 +424,11 @@ const SEED = {
   ],
   // 문장 연습 초안 (Claude 작성) — 간호 현장에 맞는지 Kevin이 검토해 시트에서 고친다.
   drills: [
-    ['ch01-d01', 'ch01', 1, '수검자를 창구로 부를 때', 'Mr. Martin, please come to [counter] number three.', '', true],
+    ['ch01-d01', 'ch01', 1, '수검자를 창구로 부를 때', '{Mr. Martin|call}, please come to [counter] number three.', '', true],
     ['ch01-d02', 'ch01', 2, '수검자의 성함을 물어볼 때', 'Could you tell me your [full name], please?', '', true],
     ['ch01-d03', 'ch01', 3, '성(last name)의 철자를 확인할 때', 'Could you [spell] your last name, please?', '', true],
     ['ch01-d04', 'ch01', 4, '생년월일을 물어볼 때', 'May I have your [date of birth], please?', '', true],
-    ['ch01-d05', 'ch01', 5, '들은 정보가 맞는지 다시 확인할 때', 'Your date of birth is May 11th, 2003. [Is that right]?', '', true],
+    ['ch01-d05', 'ch01', 5, '들은 정보가 맞는지 다시 확인할 때', 'Your date of birth is {May 11th, 2003|dob}. [Is that right]?', '', true],
     ['ch01-d06', 'ch01', 6, '앉아서 기다려 달라고 할 때', 'Please [have a seat] and wait a moment.', '', true],
     ['ch02-d01', 'ch02', 1, '왼쪽으로 누워 달라고 할 때', 'Please lie on your [left side].', '', true],
     ['ch02-d02', 'ch02', 2, '무릎을 구부려 달라고 할 때', 'Please bend your [knees] toward your chest.', '', true],
@@ -710,18 +711,28 @@ function listChapters_(student) {
     .forEach(function (d) {
       const id = String(d.chapter_id);
       (drills[id] = drills[id] || []).push({
-        drill_id: String(d.drill_id), situation: String(d.situation || ''), sentence: String(d.sentence), pron: String(d.pron || ''),
+        // 153단계: 문장 연습·음성은 수검자 표시({…|call} 등)만 벗긴 원래 문장
+        drill_id: String(d.drill_id), situation: String(d.situation || ''), sentence: plainMarks_(d.sentence), pron: plainMarks_(d.pron),
         // 학습 단계 유도 (102단계): 묶음, 문항 유형, 한국어 큐
         group: String(d.group || '').trim(), kind: drillKind_(d), cue: String(d.cue || '').trim() || String(d.situation || '')
       });
     });
   // 대화 전 화면의 EMR 카드 (119단계): 켜진 시나리오의 차트 칸만
+  // 153단계: 수검자 표시가 있는 문장은 그 수검자로 바꾼 결과(lines: drill_id → 대괄호 뺀 문장)를 붙인다 (대화 전 미리 보기용)
+  const courses = {};
+  readTable_('chapters').forEach(function (c) { courses[String(c.chapter_id)] = courseOf_(c); });
   const briefs = {};
   readTable_('scenarios')
     .filter(function (sc) { return sc.scenario_id && isTrue_(sc.active); })
     .forEach(function (sc) {
       const id = String(sc.chapter_id);
-      (briefs[id] = briefs[id] || []).push(scenarioBrief_(sc));
+      const brief = scenarioBrief_(sc);
+      const lines = {};
+      readTable_('drills')
+        .filter(function (d) { return String(d.chapter_id) === id && d.drill_id && d.sentence && isTrue_(d.active) && hasMarks_(d.sentence); })
+        .forEach(function (d) { lines[String(d.drill_id)] = noBrackets_(fillMarks_(d.sentence, sc, courses[id] || 'en')); });
+      if (Object.keys(lines).length) brief.lines = lines;
+      (briefs[id] = briefs[id] || []).push(brief);
     });
   return readTable_('chapters')
     .filter(function (c) { return c.chapter_id && chapterVisible_(c, student) && canUseCourse_(student, courseOf_(c)); })
@@ -777,7 +788,7 @@ function scenarioBrief_(sc) {
 function drillKind_(d) {
   const v = String(d.kind || '').trim().toLowerCase();
   if (v === 'word' || v === 'sentence') return v;
-  return /^\[[^\]]+\]$/.test(String(d.sentence || '').trim()) || /^단어\s*:/.test(String(d.situation || '').trim()) ? 'word' : 'sentence';
+  return /^\[[^\]]+\]$/.test(plainMarks_(d.sentence).trim()) || /^단어\s*:/.test(String(d.situation || '').trim()) ? 'word' : 'sentence';
 }
 
 /**
@@ -1455,9 +1466,79 @@ function parseAnswers_(v) {
   return out;
 }
 
+/* ───────────────────────── 153단계: 문장 속 수검자 표시 ─────────────────────────
+ * 시트 문장(drills sentence, chapters scene)에 원래 글자를 둔 채 바꿀 부분만 {원래 글자|종류}로 표시한다.
+ *   예: {Mr. Martin|call}, please [come over] here. / Your date of birth is {May 11th, 2003|dob}. / {田中さん|call}、[こちらへどうぞ]。
+ * 종류: call(부를 이름) · name(전체 이름) · surname(성) · spell(성 철자, M-A-R-T-I-N) · dob(생년월일).
+ * 문장 연습·음성·발음 채점은 plainMarks_(표시만 벗긴 원래 문장), 대본 카드·AI 기본 답·대화 전 미리 보기·scene은 fillMarks_(배정된 수검자 값).
+ * 모르는 종류이거나 값이 없으면(예: 생년월일 빈칸) 원래 글자. 표시가 없는 글은 글자 하나 바뀌지 않는다.
+ */
+const MARK_RE = /\{([^{}|]*)\|\s*([A-Za-z_]+)\s*\}/g;
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** 표시가 있는 글인지 */
+function hasMarks_(text) {
+  return /\{[^{}|]*\|\s*[A-Za-z_]+\s*\}/.test(String(text || ''));
+}
+/** [대괄호] 빈칸 표시를 벗긴다 */
+function noBrackets_(text) {
+  return String(text || '').replace(/\[([^\]]+)\]/g, '$1');
+}
+/** 표시만 벗긴 원래 문장 (대괄호는 그대로) */
+function plainMarks_(text) {
+  return String(text || '').replace(MARK_RE, function (m, orig) { return orig; });
+}
+/** 영어 서수 접미사: 1st 2nd 3rd 4th … 11th 12th 13th … 21st 22nd 23rd … 31st */
+function ordinal_(n) {
+  const t = n % 100;
+  if (t >= 11 && t <= 13) return n + 'th';
+  return n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
+}
+/**
+ * 수검자 하나의 표시 값. 일본어 과정(courseOf_ = 'ja')은 이름이 '성 이름' 순서라 성은 첫 단어.
+ * call: call_name 칸 그대로. 비면 영어는 성별 호칭(남 Mr., 여 Ms.) + 성, 성별도 비면 전체 이름 / 일본어는 성 + さん.
+ * surname·spell: call_name이 있으면 앞의 Mr./Ms./Mrs./Miss와 뒤의 さん을 뗀 부분, 없으면 이름에서.
+ * dob: 영어 May 11th, 2003 / 일본어 2003年5月11日. 날짜로 읽힌 칸도 formatDob_로 글자(yyyy-MM-dd)로 바꾼 뒤 글자로만 나눈다 (하루 밀리지 않게).
+ */
+function markValues_(sc, course) {
+  const ja = course === 'ja';
+  const name = String(sc.name || '').trim().replace(/\s+/g, ' ');
+  const words = name ? name.split(' ') : [];
+  const callName = String(sc.call_name || '').trim();
+  const surname = callName
+    ? callName.replace(/^(?:mrs|mr|ms|miss)\.?\s+/i, '').replace(/\s*さん$/, '').trim()
+    : (ja ? words[0] : words[words.length - 1]) || '';
+  let call = callName;
+  if (!call) {
+    const title = { male: 'Mr.', female: 'Ms.' }[String(sc.sex || '').trim().toLowerCase()];
+    call = ja ? (surname ? surname + 'さん' : '') : (title && surname ? title + ' ' + surname : name);
+  }
+  let dob = '';
+  const m = formatDob_(sc.dob).trim().match(/^(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})$/);
+  if (m) {
+    const y = Number(m[1]); const mo = Number(m[2]); const d = Number(m[3]);
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) dob = ja ? y + '年' + mo + '月' + d + '日' : MONTHS_EN[mo - 1] + ' ' + ordinal_(d) + ', ' + y;
+  }
+  return {
+    call: call, name: name, surname: surname,
+    spell: Array.from(surname.replace(/[\s.'’-]/g, '').toUpperCase()).join('-'),
+    dob: dob
+  };
+}
+/** 표시를 이 수검자(sc)의 값으로 바꾼다. 수검자가 없으면 표시만 벗긴다 */
+function fillMarks_(text, sc, course) {
+  const s = String(text || '');
+  if (!sc || !hasMarks_(s)) return plainMarks_(s);
+  const v = markValues_(sc, course);
+  return s.replace(MARK_RE, function (m, orig, kind) {
+    const k = kind.toLowerCase();
+    return Object.prototype.hasOwnProperty.call(v, k) && v[k] ? v[k] : orig;
+  });
+}
+
 /** 대본 줄: 그 챕터의 켜진 문장을 순서대로, 간호사 대사(대괄호 뺌) · 한국어 큐(cue, 비면 situation) · 짝지은 기본 답.
-    단어 문항은 대사가 아니라서 뺀다 (117단계) */
-function scriptLines_(chapterId, answers) {
+    단어 문항은 대사가 아니라서 뺀다 (117단계). 153단계: 수검자 표시는 이 대화의 수검자(sc)로 바꾼다 */
+function scriptLines_(chapterId, answers, sc, course) {
   return readTable_('drills')
     .filter(function (d) { return String(d.chapter_id) === chapterId && d.drill_id && d.sentence && isTrue_(d.active) && drillKind_(d) !== 'word'; })
     .sort(function (a, b) { return Number(a.order) - Number(b.order); })
@@ -1466,7 +1547,7 @@ function scriptLines_(chapterId, answers) {
       const n = m ? m[1].toLowerCase() : '';
       return {
         n: n,
-        nurse: String(d.sentence).replace(/\[([^\]]+)\]/g, '$1'),
+        nurse: noBrackets_(fillMarks_(d.sentence, sc, course)),
         cue: String(d.cue || '').trim() || String(d.situation || ''),
         answer: (n && answers.byNo[n]) || ''
       };
@@ -1521,7 +1602,8 @@ function patientInstruction_(prompt, chapter, sc, student, mode) {
     exam: String(sc.exam || '')
   };
   const answers = parseAnswers_(sc.answers);
-  const script = scriptLines_(String(chapter.chapter_id), answers);
+  const course = courseOf_(chapter);
+  const script = scriptLines_(String(chapter.chapter_id), answers, sc, course);
   const useMode = !!mode && (Object.keys(answers.byNo).length > 0 || answers.other.length > 0);
   const twist = useMode && (mode === 'script' || mode === 'cue') ? '' : String(sc.twist || '');
   const instruction = String(prompt.text)
@@ -1530,7 +1612,7 @@ function patientInstruction_(prompt, chapter, sc, student, mode) {
     .replace(/\{dob\}/g, patient.dob)
     .replace(/\{country\}/g, patient.country)
     .replace(/\{exam\}/g, patient.exam)
-    .replace(/\{scene\}/g, String(chapter.scene || ''))
+    .replace(/\{scene\}/g, fillMarks_(chapter.scene, sc, course))   // 153단계: scene의 수검자 표시도 이 수검자로
     .replace(/\{twist\}/g, twist)
     .replace(/\{keywords\}/g, String(chapter.keywords || ''));
   let text = withLearner_(instruction, student);
@@ -2819,10 +2901,12 @@ function pronounce_(code, drillId, level, audio) {
   const course = courseOf_(chapter);
   const prompt = coursePrompt_('pron', course);
   if (!prompt) return { ok: false, error: 'NO_PROMPT' };
-  const sentence = String(drill.sentence).replace(/\[([^\]]+)\]/g, '$1');
-  const keywords = (String(drill.sentence).match(/\[([^\]]+)\]/g) || []).map(function (k) { return k.slice(1, -1); });
+  // 153단계: 수검자 표시는 벗긴 원래 문장으로 채점한다 (문장 연습 화면과 같은 글)
+  const plain = plainMarks_(drill.sentence);
+  const sentence = noBrackets_(plain);
+  const keywords = (plain.match(/\[([^\]]+)\]/g) || []).map(function (k) { return k.slice(1, -1); });
   // 일본어 pron 칸은 빈칸 자리를 [대괄호]로 표시한다 (앱의 힌트용, 96단계). AI에는 대괄호를 뺀 로마자를 준다.
-  let pron = String(drill.pron || '').trim();
+  let pron = plainMarks_(drill.pron).trim();
   if (course === 'ja') pron = pron.replace(/\[([^\]]+)\]/g, '$1');
   const system = String(prompt.text)
     .replace(/\{sentence\}/g, sentence)
@@ -2882,7 +2966,7 @@ function testPronounce() {
   const drill = readTable_('drills').filter(function (d) { return isTrue_(d.active); })[0];
   const prompt = activePrompt_('pron');
   if (!drill || !prompt) { console.log('실패: drills 탭이나 pron 지시문이 없어요. setup을 먼저 실행해 주세요.'); return; }
-  const system = String(prompt.text).replace(/\{sentence\}/g, String(drill.sentence).replace(/\[|\]/g, ''))
+  const system = String(prompt.text).replace(/\{sentence\}/g, plainMarks_(drill.sentence).replace(/\[|\]/g, ''))
     .replace(/\{keywords\}/g, '').replace(/\{pron\}/g, '(none)').replace(/\{mode\}/g, 'test');
   const ai = callTextModel_(system, [{ text: "Here is the nurse's audio." }, { inlineData: { mimeType: 'audio/wav', data: audio } }], PRON_SCHEMA, '발음 코칭 시험');
   if (ai.ok) console.log('OK: 발음 코칭 요청 성공 (무음이라 retry가 정상)\n' + JSON.stringify(ai.data, null, 2));
@@ -2952,7 +3036,7 @@ function audioItems_() {
   chapters.forEach(function (c) { String(c.keywords || '').split(',').forEach(function (k) { add(k, c.chapter_id + ' 핵심 단어'); }); });
   readTable_('drills')
     .filter(function (d) { return isTrue_(d.active) && ids.indexOf(String(d.chapter_id)) >= 0; })
-    .forEach(function (d) { add(String(d.sentence || '').replace(/\[([^\]]+)\]/g, '$1'), d.drill_id + ' 문장'); });
+    .forEach(function (d) { add(noBrackets_(plainMarks_(d.sentence)), d.drill_id + ' 문장'); });   // 153단계: 표시 벗긴 원래 문장 = 지금 음성 파일과 같은 글
   dailyWordList_().forEach(function (w) {
     add(w.word, '오늘의 단어 ' + w.order + '번');
     w.sentences.forEach(function (x) { add(x, '오늘의 단어 ' + w.order + '번 문장'); });

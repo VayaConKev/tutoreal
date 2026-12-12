@@ -55,6 +55,7 @@
 ## 콘텐츠 만들기
 
 - 서버를 바꾸면 가짜 시트 시험으로 먼저 확인한다: `node tests/run-all.js` (`tests/README.md`).
+- 문장에 수검자 이름·생년월일이 들어가면 `{원래 글자|종류}`로 표시한다 (예: `{Mr. Martin|call}`, `{May 11th, 2003|dob}`). 종류는 call·name·surname·spell·dob, 부를 이름은 scenarios 탭 `call_name`. 대본 카드·AI 기본 답·대화 전 미리 보기·scene은 그 대화의 수검자로 바뀌고, 문장 연습·음성은 원래 문장 그대로 (153단계, 자세한 법은 `docs/content-guide.md` 4·5장).
 - 챕터·시나리오·문장 연습의 형식과 규칙은 `docs/content-guide.md`. 일반 Claude 대화창이나 새 Claude Code 대화에 이 파일을 붙여 넣고 요청하면 시트에 바로 붙일 줄을 만들 수 있다.
 
 ## 데이터 원칙
