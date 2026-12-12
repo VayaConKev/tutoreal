@@ -82,8 +82,8 @@ row('students', { student_id: 'T1', display_name: '선생님', access_code: 'tea
 row('chapters', { chapter_id: 'ch88', order: 88, title: '호명', goal: '- 시험', keywords: 'come over', published: true, course: 'en',
   scene: 'When the nurse calls your name (for example "{Mr. Martin|call}?"), come over.' });
 row('chapters', { chapter_id: 'ja88', order: 88, title: '호명', goal: '- 시험', keywords: 'x', published: true, course: 'ja', scene: 'Wait for "{田中さん|call}".' });
-row('scenarios', { scenario_id: 'ch88-s01', chapter_id: 'ch88', name: 'Lucas Martin', sex: 'male', dob: '1988-06-14', country: 'France', exam: 'stomach endoscopy', level: 1, active: true, answers: 'd01: Yes, that\'s me.\nd02: June 14th, 1988.' });
-row('scenarios', { scenario_id: 'ch88-s02', chapter_id: 'ch88', name: 'Kelly Hsu', sex: 'female', dob: '2003-05-11', country: 'Taiwan', exam: 'stomach endoscopy', level: 1, active: true, answers: 'd01: Yes, that\'s me.\nd02: May 11th, 2003.' });
+row('scenarios', { scenario_id: 'ch88-s01', chapter_id: 'ch88', name: 'Lucas Martin', sex: 'male', dob: '1988-06-14', country: 'France', exam: 'stomach endoscopy', level: 1, active: true, answers: 'd01: Yes, that\'s me.\nd02: June 14th, 1988.\nd03: OK.\nd04: Yes.' });   // 154단계: 대본은 answers에 번호가 있는 줄만
+row('scenarios', { scenario_id: 'ch88-s02', chapter_id: 'ch88', name: 'Kelly Hsu', sex: 'female', dob: '2003-05-11', country: 'Taiwan', exam: 'stomach endoscopy', level: 1, active: true, answers: 'd01: Yes, that\'s me.\nd02: May 11th, 2003.\nd03: OK.\nd04: Yes.' });
 row('scenarios', { scenario_id: 'ja88-s01', chapter_id: 'ja88', name: 'Sato Misaki', sex: 'female', dob: '2003-05-11', country: 'Japan', exam: 'x', level: 1, active: true, answers: 'd01: はい。' });
 const D = (id, ch, order, sentence, o) => row('drills', { drill_id: id, chapter_id: ch, order, situation: '상황', sentence, active: true, ...o });
 D('ch88-d01', 'ch88', 1, '{Mr. Martin|call}, please [come over] here.', { pron: 'come over: kum OH-ver' });
@@ -171,7 +171,7 @@ const was = makeWorld(baseline(BASE)); const now = makeWorld(CODE);
   x.run('setup');
   const r = (tab, obj) => { const t = x.tabs[tab]; t.push(t[0].map((kk) => obj[kk] ?? '')); };
   r('students', { student_id: 'T1', display_name: '선생님', access_code: 'teach', status: 'active', role: 'teacher', course: 'en' });
-  x.tabs.scenarios.filter((rr) => rr[0] === 'ch01-s01').forEach((rr) => { rr[x.tabs.scenarios[0].indexOf('answers')] = 'd02: Lucas Martin.'; });
+  x.tabs.scenarios.filter((rr) => rr[0] === 'ch01-s01').forEach((rr) => { rr[x.tabs.scenarios[0].indexOf('answers')] = 'd01: Yes.\nd02: Lucas Martin.\nd03: M-A-R-T-I-N.\nd04: June.\nd05: Yes.\nd06: OK.'; });   // 154단계: 모든 줄에 답 (v0.79와 같은 대본)
   x.tabs.drills.forEach((rr) => { rr[4] = x === now ? plain(rr[4]) : rr[4]; });   // 새 서버도 표시 없는 문장으로
   const S = x.tabs.settings; const sv = (kk, v) => { const f = S.find((y) => y[0] === kk); if (f) f[1] = v; else S.push([kk, v, '']); };
   sv('live_model', 'x'); sv('monthly_budget_usd', 50); sv('daily_connect_limit', 1000); sv('default_daily_limit_min', 6000);

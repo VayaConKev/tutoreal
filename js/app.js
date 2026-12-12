@@ -981,7 +981,9 @@ function renderTalkBrief() {
   const emr = p ? `<div class="brief-emr"><p class="brief-emr-name"><b>EMR</b>${escapeHtml(p.name)}</p>
       <p class="brief-emr-meta">${escapeHtml([sexKo, p.dob, p.exam, sed].filter(Boolean).join(' · '))}</p></div>` : '';
   // 미리 보기: 단어가 아닌 문장을 대본 순서대로 (묶음 완료 화면에서 왔으면 그 묶음 첫 문장부터) 3줄
-  const lines = (currentChapter.drills || []).filter((d) => d.kind !== 'word');
+  // 154단계: 서버가 이 수검자의 대본 줄(p.script, answers로 걸러진 경우만)을 보냈으면 그 줄만
+  const mine = p && Array.isArray(p.script) ? p.script : null;
+  const lines = (currentChapter.drills || []).filter((d) => d.kind !== 'word' && (!mine || mine.includes(d.drill_id)));
   const first = talkUi.startGroup !== null && talkUi.startGroup !== undefined
     ? Math.max(0, lines.findIndex((d) => (d.group || '') === talkUi.startGroup)) : 0;
   const pick = lines.slice(first, first + 3);
@@ -1022,12 +1024,13 @@ function setQuitArmed(on) {
   $('#talk-quit-tip').hidden = !on;
 }
 
-/** 대본 카드의 첫 줄: 묶음 완료 화면에서 들어왔으면 그 묶음의 첫 문장 (서버 대본 줄의 번호 d04와 drill_id 끝을 맞춘다), 아니면 첫 줄 */
+/** 대본 카드의 첫 줄: 묶음 완료 화면에서 들어왔으면 그 묶음의 첫 문장 (서버 대본 줄의 번호 d04와 drill_id 끝을 맞춘다), 아니면 첫 줄.
+    154단계: 대본은 수검자마다 걸러질 수 있어서, 그 묶음에서 이 대본에 있는 첫 문장. 하나도 없으면 첫 줄 */
 function scriptStart(lines, group) {
   if (group === null || group === undefined || !currentChapter) return 0;
-  const d = groupDrills(currentChapter, group).find((x) => x.kind !== 'word');   // 117단계: 대본에는 단어 줄이 없다
-  const m = d && String(d.drill_id).match(/-(d\d+)$/i);
-  const i = m ? lines.findIndex((l) => l.n === m[1].toLowerCase()) : -1;
+  const nos = groupDrills(currentChapter, group).filter((x) => x.kind !== 'word')   // 117단계: 대본에는 단어 줄이 없다
+    .map((x) => (String(x.drill_id).match(/-(d\d+)$/i) || [])[1]).filter(Boolean).map((n) => n.toLowerCase());
+  const i = lines.findIndex((l) => nos.includes(l.n));
   return i > 0 ? i : 0;
 }
 

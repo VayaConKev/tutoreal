@@ -114,7 +114,7 @@
  * 이 코드와 로그에는 절대 키를 적거나 출력하지 않는다.
  */
 
-const SERVER_VERSION = 'v0.80';
+const SERVER_VERSION = 'v0.81';
 
 // 탭 이름과 칸 이름. 앱 코드가 이 이름으로 데이터를 찾으므로 바꾸지 않는다 (추가는 가능).
 const SCHEMA = {
@@ -732,6 +732,10 @@ function listChapters_(student) {
         .filter(function (d) { return String(d.chapter_id) === id && d.drill_id && d.sentence && isTrue_(d.active) && hasMarks_(d.sentence); })
         .forEach(function (d) { lines[String(d.drill_id)] = noBrackets_(fillMarks_(d.sentence, sc, courses[id] || 'en')); });
       if (Object.keys(lines).length) brief.lines = lines;
+      // 154단계: answers로 대본 줄이 걸러지는 시나리오만, 그 수검자의 대본 줄(drill_id, 순서대로)을 붙인다 (대화 전 미리 보기용)
+      const course = courses[id] || 'en';
+      const mine = scriptLines_(id, parseAnswers_(sc.answers), sc, course);
+      if (mine.length < scriptLines_(id, parseAnswers_(''), sc, course).length) brief.script = mine.map(function (l) { return l.id; });
       (briefs[id] = briefs[id] || []).push(brief);
     });
   return readTable_('chapters')
@@ -1537,21 +1541,26 @@ function fillMarks_(text, sc, course) {
 }
 
 /** 대본 줄: 그 챕터의 켜진 문장을 순서대로, 간호사 대사(대괄호 뺌) · 한국어 큐(cue, 비면 situation) · 짝지은 기본 답.
-    단어 문항은 대사가 아니라서 뺀다 (117단계). 153단계: 수검자 표시는 이 대화의 수검자(sc)로 바꾼다 */
+    단어 문항은 대사가 아니라서 뺀다 (117단계). 153단계: 수검자 표시는 이 대화의 수검자(sc)로 바꾼다.
+    154단계: answers에 번호(drill_id 끝, 예: d04)가 있는 줄만 남긴다 — 시나리오마다 맞는 줄로 대본을 짠다.
+    answers가 비었거나 맞는 번호가 하나도 없으면(오타 등) 지금처럼 모든 줄 */
 function scriptLines_(chapterId, answers, sc, course) {
-  return readTable_('drills')
+  const all = readTable_('drills')
     .filter(function (d) { return String(d.chapter_id) === chapterId && d.drill_id && d.sentence && isTrue_(d.active) && drillKind_(d) !== 'word'; })
     .sort(function (a, b) { return Number(a.order) - Number(b.order); })
     .map(function (d) {
       const m = String(d.drill_id).match(/-(d\d+)$/i);
       const n = m ? m[1].toLowerCase() : '';
       return {
+        id: String(d.drill_id),
         n: n,
         nurse: noBrackets_(fillMarks_(d.sentence, sc, course)),
         cue: String(d.cue || '').trim() || String(d.situation || ''),
         answer: (n && answers.byNo[n]) || ''
       };
     });
+  const keyed = all.filter(function (l) { return l.answer; });
+  return keyed.length ? keyed : all;
 }
 
 /**

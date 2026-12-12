@@ -76,9 +76,11 @@ assert.equal(sc.r.mode, 'script');
 console.log('대본 지시:\n' + sc.sys.slice(sc.sys.indexOf('Practice mode')));
 // 대본 줄: 켜진 문장 순서대로, 대괄호 뺀 대사, 큐(비면 situation), 짝지은 답
 const lines = sc.r.script;
-assert(lines.length >= 5 && lines.every((l) => l.n && l.nurse && l.cue && !/[[\]]/.test(l.nurse)));
+// 154단계: answers에 번호가 있는 줄(d01·d02·d04)만 대본에
+assert.deepEqual(lines.map((l) => l.n), ['d01', 'd02', 'd04']);
+assert(lines.every((l) => l.n && l.nurse && l.cue && l.answer && !/[[\]]/.test(l.nurse)));
 assert.deepEqual(lines.find((l) => l.n === 'd02'), { n: 'd02', nurse: 'Could you tell me your full name, please?', cue: '수검자의 성함을 물어볼 때', answer: 'Lucas Martin.' });
-assert.equal(lines.find((l) => l.n === 'd03').answer, '');
+assert.equal(lines.find((l) => l.n === 'd03'), undefined, '답이 없는 줄은 대본에 없다 (154단계)');
 assert(!JSON.stringify(sc.r).includes('hurry') && !JSON.stringify(sc.r).includes('Spell your last name quickly'), '숨은 설정·변형은 앱에 보내지 않음');
 assert.equal(sc.r.patient.sex, 'male');
 // drills cue 칸이 있으면 그것을 쓴다

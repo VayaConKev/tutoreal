@@ -6,7 +6,7 @@ const row = (tab, obj) => { const t = w.tabs[tab]; t.push(t[0].map((k) => obj[k]
 row('students', { student_id: 'T1', display_name: '선생님', access_code: 'teach', status: 'active', role: 'teacher', course: 'en' });
 row('chapters', { chapter_id: 'ja01', order: 1, title: '호명', goal: '- 이름 묻기', keywords: 'お名前', scene: 'x', published: true, ai_captions: 'show', course: 'ja' });
 row('scenarios', { scenario_id: 'ja01-s01', chapter_id: 'ja01', name: '田中 由美', sex: 'female', dob: '1985-03-02', country: 'Japan', exam: 'stomach endoscopy', level: 1, active: true,
-  answers: 'd03: 田中由美です。\nd04: 1985年3月2日です。' });
+  answers: 'd03: 田中由美です。\nd04: 1985年3月2日です。\nd05: はい。' });   // 154단계: answers에 번호가 있는 줄만 대본에 → d05에도 답
 // 단어 둘 (하나는 kind 칸으로, 하나는 '단어:'로 자동), 문장 둘, kind=sentence로 적은 '단어:' 줄 하나 (칸이 이긴다)
 row('drills', { drill_id: 'ja01-d01', chapter_id: 'ja01', order: 1, situation: '성함', sentence: '[お名前]', active: true, kind: 'word' });
 row('drills', { drill_id: 'ja01-d02', chapter_id: 'ja01', order: 2, situation: '단어: 생년월일', sentence: '[生年月日]', active: true });

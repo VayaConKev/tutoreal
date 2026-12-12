@@ -1360,3 +1360,11 @@
 - 서버 v0.80: plainMarks_·fillMarks_·markValues_ (Code.gs에서 drills sentence·pron을 읽는 6곳 모두), scenarios 탭 call_name 칸 (setup이 맨 오른쪽에 더한다), 챕터 목록의 수검자 EMR에 lines, scene에도 fillMarks_, SEED ch01-d01·d05에 표시. call_name이 비면 영어는 성별 호칭 + 이름 마지막 단어(성별도 비면 전체 이름), 일본어(챕터 course가 ja)는 이름 첫 단어 + さん. call_name이 있으면 surname·spell도 거기서(호칭·さん 뗀 부분). dob는 영어 May 11th, 2003 / 일본어 2003年5月11日, 날짜로 읽힌 칸도 글자로 바꾼 뒤 나눠 하루 밀리지 않음
 - 시험: tests/test153.js (서수 1st~31st, 성별 빈칸, call_name, 일본어, 한 문장에 표시 둘, 대괄호 안팎, 표시 없는 날짜, 날짜 형식 생년월일, 챕터 목록·입장권·발음 채점·음성 목록, 표시 없는 시트는 v0.79와 같음). test105는 call_name 칸이 더 붙는 것에 맞춤. 전체 46개 통과
 - 확인: Playwright Chromium 320·375px·라이트·다크·영어·일본어, WebKit 375px. 미리 보기 첫 줄이 Kelly Hsu → `Ms. Hsu, please come over here.`, Sato Misaki → `Satoさん、こちらへどうぞ。`, 가로 넘침·오류 없음
+
+## v1.72 (2026-12-13)
+- 154단계: 대본은 시나리오의 answers에 번호가 있는 줄만. 검사실 이동 안내(ch04)에서 서랍에 이미 맡긴 수검자에게도 휴대폰 사용 금지 안내가 대본에 나와 맥락에 안 맞는 문장을 연습하던 것을 고침
+- 서버 v0.81: scriptLines_가 answers 번호(drill_id 끝, 예: d04)가 있는 줄만 남긴다 → 대본 카드·큐카드·AI 기본 답 목록이 같은 줄. answers가 비었거나 맞는 번호가 하나도 없으면(오타, 단어 줄 번호뿐) 모든 줄. 챕터 목록의 수검자 EMR에 걸러진 대본 줄(script, drill_id 순서)을 붙인다 (걸러지는 수검자만)
+- 앱: 대화 전 '내 첫 대사 미리 보기'가 그 수검자의 대본 줄 앞 3줄 (153단계 표시 반영 그대로). 묶음 완료 화면에서 들어오면 그 묶음에서 이 대본에 있는 첫 줄부터, 없으면 첫 줄
+- 모든 줄에 답이 있거나 answers가 빈 시나리오(1장 등)는 v0.80과 같음
+- 시험: tests/test154.js (ch04 answers 안 6개로 대본 카드·AI 기본 답 짝, 공통 줄·시나리오별 줄, 0개 맞으면 전체, 줄을 꺼도 짝이 밀리지 않음, 미리 보기 = 대본 앞 3줄과 표시 반영, 1장은 v0.80과 같음). test105·test117·test153은 대본에 남길 줄에 답을 두도록 맞춤. 전체 47개 통과
+- 확인: Playwright Chromium 320·375px·라이트·다크·일본어, WebKit 375px. 걸러진 수검자의 미리 보기가 대본 줄만(빠진 줄 건너뜀), 표시 반영, 가로 넘침·오류 없음
