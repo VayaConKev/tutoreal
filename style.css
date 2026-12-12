@@ -44,12 +44,17 @@
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  /* 148단계: Pretendard 먼저 (index.html의 CDN). 받지 못하면 예전 시스템 글꼴 */
+  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   line-height: 1.55; -webkit-text-size-adjust: 100%;
   /* 한국어는 띄어쓰기 단위로만 줄을 바꾼다 (51단계). 기본값은 글자 단위라 '기준'이 '기 / 준'처럼 끊겼다.
      칸보다 긴 낱말(긴 영어 이름, 띄어쓰기 없는 일본어 문장 등)은 넘치지 않게 칸 끝에서 나눈다 */
   word-break: keep-all; overflow-wrap: break-word;
 }
+/* 148단계: 일본어 글(앱이 lang="ja"를 붙인 곳)은 일본어 글꼴로. Pretendard에는 가나와 한국 한자와 같은 글자만 있어
+   検査·内 같은 글자가 다른 글꼴로 넘어가 한 문장 안에서 한자 모양이 섞인다. 그래서 이 목록에는 Pretendard를 넣지 않는다.
+   아이폰·맥 Hiragino, 안드로이드 Noto Sans CJK JP(이름으로 못 찾으면 lang="ja"를 보고 sans-serif가 일본어 모양을 고른다), 윈도우 Yu Gothic·Meiryo */
+:lang(ja) { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", YuGothic, Meiryo, sans-serif; }
 .wrap { max-width: 560px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }   /* 가로로 돌렸을 때 노치 피하기 */
 header h1 { margin: 0 0 16px; font-size: 22px; letter-spacing: -0.02em; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 16px; }

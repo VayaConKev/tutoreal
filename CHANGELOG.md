@@ -1314,3 +1314,10 @@
 - 문서: docs/content-guide.md '피드백 덧붙임 두 줄'
 - 시험: tests/test147.js (이미 쓰던 시트에 setup → 두 줄 한 번만, 영어 보통(체크리스트)·영어 gentle·일본어(학생 소개)의 지시문이 v0.78과 같음, 끄면 그 규칙만 빠짐, 고친 문장이 감, showFeedbackPrompt). test96·test101의 'setup이 더하는 지시문' 확인을 addon 두 줄까지 받게 고침
 - 배포: Code.gs 붙여 넣기 → 저장 → setup() 실행(새 두 줄) → 새 버전 배포. setup 전에 배포하면 그사이 피드백에 두 규칙이 빠진다
+
+## v1.66 (2026-12-12)
+- 148단계: 글꼴 Pretendard (intent/2026-12-12-ui-refresh.md). 서버 v0.79 그대로
+- index.html에 Pretendard Variable 다이나믹 서브셋 CDN(jsdelivr, v1.3.9 고정) 하나를 더하고, body 글꼴 맨 앞에 둠. 받지 못하면 예전 시스템 글꼴로 보인다. 출입증의 JetBrains Mono는 그대로
+- 일본어 과정의 일본어 글에 lang="ja"를 붙이고(자막·2/4 고르기·내 기록·선생님 대화 보기의 말풍선 글, 문장 연습 문장, 피드백의 내가 한 말·추천 표현·다음 연습, 기다리는 동안의 복습 문장, 핵심 단어 칩), :lang(ja)는 일본어 글꼴(Hiragino Sans, Noto Sans CJK JP, Yu Gothic 등)로 그린다. Pretendard에는 가나와 한국 한자와 같은 글자만 있어 検査·内 같은 글자가 다른 글꼴로 넘어가 한 문장 안에서 한자 모양이 섞이기 때문. 영어 과정 화면에는 lang 속성이 생기지 않는다
+- 덤: 일본어 문장 끝의 '。'가 혼자 다음 줄로 떨어지던 것이 일본어 줄바꿈 규칙으로 바뀌어 없어짐
+- 확인: Playwright WebKit·Chromium, 320·375px, 라이트·다크, 영어·일본어 과정 (가짜 서버 응답). 출입증 안내 두 줄 안, 오늘의 단어 설명하기 부제 한 줄, 말줄임 칸, 문장 연습 아래 버튼 한 줄 모두 바꾸기 전과 같음. Chromium에서 실제 쓰인 글꼴 확인(영어 Pretendard, 일본어 Hiragino Sans 하나). CDN을 막아도 화면이 뜸

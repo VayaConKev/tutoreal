@@ -500,7 +500,7 @@ function openChapter(id) {
   $('#detail-title').innerHTML = escapeHtml(c.title) + (c.preview ? ' <span class="opt-tag preview-tag">미리 보기 · 학생에게는 안 보여요</span>' : '');
   $('#detail-goal').innerHTML = goalHtml(c.goal);
   // 핵심 단어: 누르면 휴대폰 음성으로 읽어 준다 (56단계)
-  $('#detail-keywords').innerHTML = c.keywords.map((k) => `<button type="button" class="chip chip-say" data-say="${escapeHtml(k)}" aria-label="${escapeHtml(k)} 발음 듣기">${SPEAKER_ICON}${escapeHtml(k)}</button>`).join('');
+  $('#detail-keywords').innerHTML = c.keywords.map((k) => `<button type="button" class="chip chip-say" data-say="${escapeHtml(k)}" aria-label="${escapeHtml(k)} 발음 듣기">${SPEAKER_ICON}<span${jaLang()}>${escapeHtml(k)}</span></button>`).join('');
   $('#detail-keywords').querySelectorAll('.chip-say').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('.chip-say.speaking').forEach((x) => x.classList.remove('speaking'));
     const u = speak(b.dataset.say);
@@ -852,7 +852,7 @@ function addText(who, text) {
     line = document.createElement('div');
     line.className = `line ${who}`;
     line.innerHTML = `<span class="who">${who === 'me' ? '나' : partnerWord()}</span>` +
-      (who === 'ai' ? '<span class="cover">눌러서 자막 보기</span>' : '') + '<span class="text"></span>' +
+      (who === 'ai' ? '<span class="cover">눌러서 자막 보기</span>' : '') + `<span class="text"${jaLang()}></span>` +
       (glossCourse() && who === 'ai' ? '<span class="py"></span>' : '') +
       (glossCourse() && who === 'ai' ? '<button class="ko-btn" hidden>뜻 보기</button><span class="ko" hidden></span>' : '');
     if (who === 'ai' && currentChapter.ai_captions === 'tap') {
@@ -890,6 +890,8 @@ function endTurn() {
 
 /** 상대의 말에 읽기·뜻을 붙이는 과정: 일본어(로마자, 94단계). 휴대폰에서 읽기를 만들 수 없어 서버 답이 올 때 보인다. */
 const glossCourse = () => courseNow() === 'ja';
+/** 148단계: 일본어 과정의 일본어 글에 붙이는 lang 속성 (CSS :lang(ja)가 일본어 글꼴로 그린다). 다른 과정은 빈 글이라 아무것도 붙지 않는다 */
+const jaLang = () => (courseNow() === 'ja' ? ' lang="ja"' : '');
 
 /** 상대의 말 한 줄: 서버에서 로마자·뜻을 받아 넣고 '뜻 보기' 버튼을 보여 준다. 서버 칸 이름은 pinyin(= 그 줄의 읽기). */
 function glossLine(line) {
@@ -1344,7 +1346,7 @@ function startWaitScreen(box, data) {
       <p class="fb-wait-msg">AI가 대화를 읽고 있어요… <span class="fb-elapsed">0초</span></p>
       <p class="fb-wait-hint">1분 안팎 걸릴 수 있어요.</p>
       ${tips.length ? `<p class="fb-tip-label">기다리는 동안 한 번 더 말해 봐요</p>
-        <div class="fb-tip" aria-live="polite"><span class="tip-ko"></span><span class="tip-target"></span><span class="tip-py"></span></div>` : ''}
+        <div class="fb-tip" aria-live="polite"><span class="tip-ko"></span><span class="tip-target"${(data.chapter.course || me.course) === 'ja' ? ' lang="ja"' : ''}></span><span class="tip-py"></span></div>` : ''}
     </div>`;
   const tipEl = box.querySelector('.fb-tip');
   const elapsedEl = box.querySelector('.fb-elapsed');
@@ -1380,8 +1382,8 @@ const FIX_TITLE = '추천 표현 및 교정';
 
 /** 추천 표현 한 장: 내가 한 말 → 이렇게 말해 보세요 (발음 듣기) → 이유 */
 const fixCard = (f) => `<div class="fb-fix">
-  <p class="fb-said"><span class="fb-label">내가 한 말</span>${escapeHtml(f.said)}</p>
-  <p class="fb-better"><span class="fb-label">이렇게 말해 보세요</span><span class="fb-better-row"><span>${escapeHtml(f.better)}</span>${sayBtn(f.better)}</span></p>
+  <p class="fb-said"><span class="fb-label">내가 한 말</span><span${jaLang()}>${escapeHtml(f.said)}</span></p>
+  <p class="fb-better"><span class="fb-label">이렇게 말해 보세요</span><span class="fb-better-row"><span${jaLang()}>${escapeHtml(f.better)}</span>${sayBtn(f.better)}</span></p>
   ${f.better_py ? `<p class="fb-py">${escapeHtml(f.better_py)}</p>` : ''}
   <p class="fb-why">${escapeHtml(f.why)}</p></div>`;
 
@@ -1438,16 +1440,16 @@ function feedbackHtml(fb) {
     ${fb.keywords.length || fb.next_practice.length ? `<div class="fb-block">
       ${fb.keywords.length ? `<p class="fb-title">핵심 단어 ${used} / ${fb.keywords.length}</p>
         <div class="chips">${fb.keywords.map((k) =>
-          `<span class="chip${k.used ? '' : ' unused'}">${k.used ? '✓ ' : ''}${escapeHtml(k.keyword)}</span>`).join('')}</div>` : ''}
+          `<span class="chip${k.used ? '' : ' unused'}">${k.used ? '✓ ' : ''}<span${jaLang()}>${escapeHtml(k.keyword)}</span></span>`).join('')}</div>` : ''}
       ${fb.next_practice.length ? `<p class="fb-title">다음에 연습할 문장</p>
-        ${fb.next_practice.map((n) => `<div class="fb-next"><p class="fb-next-row"><span>${escapeHtml(n.en)}</span>${sayBtn(n.en)}</p>${n.py ? `<span class="py">${escapeHtml(n.py)}</span>` : ''}<span class="ko">${escapeHtml(n.ko)}</span></div>`).join('')}` : ''}
+        ${fb.next_practice.map((n) => `<div class="fb-next"><p class="fb-next-row"><span${jaLang()}>${escapeHtml(n.en)}</span>${sayBtn(n.en)}</p>${n.py ? `<span class="py">${escapeHtml(n.py)}</span>` : ''}<span class="ko">${escapeHtml(n.ko)}</span></div>`).join('')}` : ''}
     </div>` : ''}`;
 }
 
 /** 대화 한 줄 (대화 후 2/4 고르기와 내 기록 보기가 같이 쓴다). 받아 둔 읽기(일본어 로마자, 옛 중국어 기록의 병음)와 뜻이 있으면 함께. */
 function lineInner(l) {
   const py = l.py || '';
-  return `<span class="who">${l.who === 'me' ? '나' : partnerWord()}</span><span class="text">${escapeHtml(l.text)}</span>
+  return `<span class="who">${l.who === 'me' ? '나' : partnerWord()}</span><span class="text"${jaLang()}>${escapeHtml(l.text)}</span>
     ${py ? `<span class="py">${escapeHtml(py)}</span>` : ''}
     ${l.ko ? `<span class="ko">${escapeHtml(l.ko)}</span>` : ''}
     <span class="pick-mark">어려웠어요</span>`;
@@ -2717,7 +2719,7 @@ function renderDrill() {
     ${coachHtml}
     <p class="situation-label">상황</p>
     <p class="situation">${escapeHtml(d.situation)}</p>
-    ${sentence ? `<p class="sentence-label">${drill.revealed ? '정답' : `${langName()} ${isWord ? '단어' : '문장'}`}</p><p class="sentence">${sentence}</p>` : ''}
+    ${sentence ? `<p class="sentence-label">${drill.revealed ? '정답' : `${langName()} ${isWord ? '단어' : '문장'}`}</p><p class="sentence"${jaLang()}>${sentence}</p>` : ''}
     ${blankPy ? `<p class="drill-py">${blankPy}</p>` : ''}
     ${(drill.revealed || drill.level === 'read') && d.pron
       ? (ja ? `<p class="drill-py">${escapeHtml(plainSentence(d.pron))}</p>` : `<p class="drill-pron">발음: ${escapeHtml(d.pron)}</p>`) : ''}
