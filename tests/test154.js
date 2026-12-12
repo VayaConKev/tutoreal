@@ -19,7 +19,7 @@ const token = (chapter, scenario, mode = 'script') => {
   return { r, sys: setup.systemInstruction.parts[0].text };
 };
 
-// ch04 (지금 시트의 문장 20줄, 단어 2줄 d04·d15)과 154단계 answers 안
+// ch04 (시트의 문장 20줄 + 호명 d21(order 0.5, 맨 앞), 단어 2줄 d04·d15)과 154단계 answers 최종안 (인쇄 폴더 build_ch04.py와 같은 글)
 row('chapters', { chapter_id: 'ch04', order: 3, title: '검사실 이동 안내', goal: '- 시험', keywords: 'x', scene: 'x', published: true, course: 'en', level: 'intermediate' });
 const S = [
   ['생년월일', 'May I have your [date of birth], please?'], ['검사 확인', "You're having a stomach endoscopy with [sedation] today, right?"],
@@ -31,41 +31,49 @@ const S = [
   ['시기', 'When was your [last endoscopy]?'], ['소견', 'Did the doctor find anything [last time], like polyps, gastritis, or an ulcer?'],
   ['단어: 헬리코박터균', '[H. pylori]'], ['이력', 'Have you ever been [tested or treated] for H. pylori?'],
   ['설명', "It's a [germ] that can live in your stomach."], ['위염·궤양', 'It can cause gastritis or [ulcers].'],
-  ['따라오세요', 'Please [follow me] to the exam room.'], ['방', 'Your exam will be in [Room] 3, right over there.']];
-S.forEach(([sit, sen], i) => row('drills', { drill_id: `ch04-d${String(i + 1).padStart(2, '0')}`, chapter_id: 'ch04', order: i + 1, situation: sit, sentence: sen, active: true }));
+  ['따라오세요', 'Please [follow me] to the exam room.'], ['방', 'Your exam will be in [Room] 3, right over there.'],
+  ['호명', '{Ms. Morgan|call}? Please [come with me].']];
+const noOf = (i) => `d${String(i + 1).padStart(2, '0')}`;
+S.forEach(([sit, sen], i) => row('drills', { drill_id: `ch04-${noOf(i)}`, chapter_id: 'ch04', order: i === 20 ? 0.5 : i + 1, situation: sit, sentence: sen, active: true }));
+const ORDER = ['d21'].concat(S.slice(0, 20).map((x, i) => noOf(i)));   // 대본 순서 = order 칸 (d21이 0.5라 맨 앞)
+const byOrder = (a) => ORDER.filter((n) => n in a);
 const COMMON = { d05: 'Sure, one second.', d06: 'OK, thank you.', d11: 'Sure.', d12: 'OK.' };
 const ANS = {
-  'ch04-s01': { d01: 'September 21st, 1996.', d02: "Yes, that's right.", ...COMMON, d13: 'Actually, this is my first endoscopy.',
+  'ch04-s01': { d21: "Yes, that's me.", d01: 'September 21st, 1996.', d02: "Yes, that's right.", ...COMMON, d13: 'Actually, this is my first endoscopy.',
     d16: 'No, never. What is H. pylori?', d17: 'Oh, I see.', d18: 'OK, I understand.', d19: 'OK, thank you.' },
-  'ch04-s02': { d01: 'The 8th of March, 1971.', d02: 'No, without sedation.', d03: 'OK.', ...COMMON,
+  'ch04-s02': { d21: "Yes, that's me.", d01: 'The 8th of March, 1971.', d02: 'No, without sedation.', d03: 'OK.', ...COMMON,
     d13: "Maybe two or three years ago? I don't remember exactly.", d14: 'Just a little gastritis.', d16: 'No, never.', d20: 'OK. Room 3. Thank you.' },
-  'ch04-s03': { d01: 'The 2nd of November, 1964.', d02: 'Yes, and a colonoscopy too.', d03: 'OK.', ...COMMON,
+  'ch04-s03': { d21: "Yes, that's me. Good morning.", d01: 'The 2nd of November, 1964.', d02: 'Yes, and a colonoscopy too.', d03: 'OK.', ...COMMON,
     d13: 'Two years ago.', d14: 'Yes, they found a polyp in my colon and took it out.', d16: 'No, never.', d19: 'OK, thank you.' },
-  'ch04-s04': { d01: 'The 27th of May, 1983.', d02: "Yes, that's right.", ...COMMON, d13: 'About two years ago.', d14: 'Just a little gastritis.',
+  'ch04-s04': { d21: "Yes, that's me.", d01: 'The 27th of May, 1983.', d02: "Yes, that's right.", ...COMMON, d13: 'About two years ago.', d14: 'Just a little gastritis.',
     d16: "H. pylori? Sorry, I've never heard of it.", d17: 'Oh, I see.', d18: 'OK, I understand.', d20: 'OK. Room 3. Thank you.' },
-  'ch04-s05': { d01: 'The 16th of January, 1990.', d02: "Yes, that's right.", ...COMMON,
+  'ch04-s05': { d21: "Oh, yes. That's me.", d01: 'The 16th of January, 1990.', d02: "Yes, that's right.", ...COMMON,
     d06: "Can I keep my phone with me? I'm waiting for an important call.", d07: 'Oh, I see.', d08: 'It might take more than three minutes.',
     d09: "OK, that's fine.", d10: 'OK.', d11: "Sure. I'm done with my call now.", d13: 'About two years ago.', d14: 'Just a little gastritis.',
     d16: 'No, never.', d19: 'OK, thank you.' },
-  'ch04-s06': { d01: 'August 30th, 1977.', d02: 'Stomach and colon, right? I booked both.', d03: 'OK.', ...COMMON,
+  'ch04-s06': { d21: "Yes, that's me.", d01: 'August 30th, 1977.', d02: 'Stomach and colon, right? I booked both.', d03: 'OK.', ...COMMON,
     d13: 'About two years ago.', d14: 'Just a little gastritis.', d16: 'No, never.', d20: 'OK. Room 3. Thank you.' }
 };
-const cell = (a) => Object.keys(a).sort().map((n) => `${n}: ${a[n]}`).join('\n');
-Object.entries(ANS).forEach(([id, a], i) => row('scenarios', { scenario_id: id, chapter_id: 'ch04', name: `Pat ${i + 1}`, sex: 'female', dob: '1990-01-02',
+const cell = (a) => byOrder(a).map((n) => `${n}: ${a[n]}`).join('\n');   // 대본 순서대로 (d21 먼저)
+const WHO = { 'ch04-s01': ['Rachel Morgan', 'female', 'Ms. Morgan'], 'ch04-s02': ['Henrik Larsen', 'male', 'Mr. Larsen'], 'ch04-s03': ['James Whitaker', 'male', 'Mr. Whitaker'],
+  'ch04-s04': ['Ines Ferreira', 'female', 'Ms. Ferreira'], 'ch04-s05': ['Connor Walsh', 'male', 'Mr. Walsh'], 'ch04-s06': ['Natalie Brooks', 'female', 'Ms. Brooks'] };
+Object.entries(ANS).forEach(([id, a]) => row('scenarios', { scenario_id: id, chapter_id: 'ch04', name: WHO[id][0], sex: WHO[id][1], dob: '1990-01-02',
   country: 'x', exam: 'stomach endoscopy with sedation', level: 1, active: true, answers: cell(a) }));
 const fs = require('fs');   // 시트에 붙일 answers 글 (week8 인쇄 폴더 확인용)
 if (process.env.DUMP_ANSWERS) fs.writeFileSync(process.env.DUMP_ANSWERS, JSON.stringify(Object.fromEntries(Object.entries(ANS).map(([k, a]) => [k, cell(a)])), null, 1));
 
 // ① 대본 카드 · AI 기본 답 목록: answers에 있는 줄만, 줄마다 정확히 짝지어져 순서대로
-const nurseOf = Object.fromEntries(S.map(([, sen], i) => [`d${String(i + 1).padStart(2, '0')}`, sen.replace(/\[([^\]]+)\]/g, '$1')]));
+const nurseOf = Object.fromEntries(S.map(([, sen], i) => [noOf(i), sen.replace(/\[([^\]]+)\]/g, '$1')]));
 for (const [id, a] of Object.entries(ANS)) {
-  const want = Object.keys(a).sort();
+  const want = byOrder(a);
+  const nurse = (n) => (n === 'd21' ? `${WHO[id][2]}? Please come with me.` : nurseOf[n]);   // 호명은 153단계 표시로 이 수검자 이름
   for (const mode of ['script', 'cue']) {
     const { r, sys } = token('ch04', id, mode);
     assert.deepEqual(r.script.map((l) => l.n), want, `${id} ${mode} 대본 줄`);
-    r.script.forEach((l) => { assert.equal(l.answer, a[l.n], `${id} ${l.n} 답`); assert.equal(l.nurse, nurseOf[l.n], `${id} ${l.n} 대사`); });
+    assert.equal(r.script[0].n, 'd21', `${id}: 호명이 맨 앞`);
+    r.script.forEach((l) => { assert.equal(l.answer, a[l.n], `${id} ${l.n} 답`); assert.equal(l.nurse, nurse(l.n), `${id} ${l.n} 대사`); });
     const pairs = sys.split('\n').filter((x) => x.startsWith('- Nurse: '));
-    assert.deepEqual(pairs, want.map((n) => `- Nurse: "${nurseOf[n]}" → You: "${a[n]}"`), `${id} ${mode} AI 기본 답`);
+    assert.deepEqual(pairs, want.map((n) => `- Nurse: "${nurse(n)}" → You: "${a[n]}"`), `${id} ${mode} AI 기본 답`);
   }
   assert(!want.includes('d04') && !want.includes('d15'), '단어 줄은 대본에 없다');
 }
@@ -74,30 +82,30 @@ console.log('대본 카드·AI 기본 답: answers에 있는 줄만, 줄마다 �
 // ② ch04 모든 시나리오에 공통 줄, 시나리오에 맞는 줄만
 const scripts = Object.fromEntries(Object.keys(ANS).map((id) => [id, token('ch04', id).r.script.map((l) => l.n)]));
 for (const [id, ns] of Object.entries(scripts)) {
-  for (const n of ['d01', 'd02', 'd05', 'd06', 'd11', 'd12', 'd13', 'd16']) assert(ns.includes(n), `${id}에 ${n}`);
+  for (const n of ['d21', 'd01', 'd02', 'd05', 'd06', 'd11', 'd12', 'd13', 'd16']) assert(ns.includes(n), `${id}에 ${n}`);
   assert.equal(ns.includes('d19') + ns.includes('d20'), 1, `${id}: 검사실 안내는 둘 중 하나`);
 }
 assert.deepEqual(Object.keys(scripts).filter((id) => scripts[id].includes('d07')), ['ch04-s05'], '휴대폰 금지·통화 대응은 s05만');
 assert.deepEqual(Object.keys(scripts).filter((id) => scripts[id].includes('d03')), ['ch04-s02', 'ch04-s03', 'ch04-s06'], '멈추고 확인은 검사 정보가 다른 수검자만');
 assert.deepEqual(Object.keys(scripts).filter((id) => scripts[id].includes('d17')), ['ch04-s01', 'ch04-s04'], '헬리코박터 설명은 묻는 수검자만');
 assert(!scripts['ch04-s01'].includes('d14'), '처음 받는 수검자에게 지난 검사 소견 질문 없음');
-assert.deepEqual(Object.values(scripts).map((x) => x.length), [11, 11, 11, 12, 14, 11]);
-console.log('ch04: 공통 줄(d01·d02·d05·d06·d11·d12·d13·d16)은 모두, 휴대폰 줄은 s05만, 헬리코박터 설명은 묻는 수검자만, 검사실 안내는 하나씩');
+assert.deepEqual(Object.values(scripts).map((x) => x.length), [12, 12, 12, 13, 15, 12]);
+console.log('ch04: 호명 d21이 맨 앞, 공통 줄(d21·d01·d02·d05·d06·d11·d12·d13·d16)은 모두, 휴대폰 줄은 s05만, 헬리코박터 설명은 묻는 수검자만, 검사실 안내는 하나씩');
 
 // ③ 안전장치: answers가 비었거나 번호가 하나도 맞지 않으면 모든 줄 (번호 없는 줄만 있어도)
-const allNs = S.map((x, i) => [x, `d${String(i + 1).padStart(2, '0')}`]).filter(([[sit, sen]]) => !/^\[[^\]]+\]$/.test(sen)).map(([, n]) => n);
+const allNs = ORDER.filter((n) => !/^\[[^\]]+\]$/.test(S[Number(n.slice(1)) - 1][1]));
 for (const [id, answers] of [['ch04-x1', ''], ['ch04-x2', 'x01: OK.\nd99: OK.\nD 05: typo'], ['ch04-x3', 'I have no allergies.'], ['ch04-x4', 'd04: belongings\nd15: word lines only']]) {
   row('scenarios', { scenario_id: id, chapter_id: 'ch04', name: 'Pat X', sex: 'male', dob: '1980-01-01', country: 'x', exam: 'x', level: 1, active: true, answers });
   assert.deepEqual(token('ch04', id).r.script.map((l) => l.n), allNs, id + ' → 모든 줄');
 }
-assert.equal(allNs.length, 18);
+assert.equal(allNs.length, 19);
 // 번호는 drill_id 끝: 줄을 끄면 그 줄만 빠지고 다른 줄의 짝은 그대로
 const d03 = w.tabs.drills.find((r) => r[0] === 'ch04-d03'); d03[w.tabs.drills[0].indexOf('active')] = false;
 const s02 = token('ch04', 'ch04-s02').r.script;
-assert.deepEqual(s02.map((l) => l.n), ['d01', 'd02', 'd05', 'd06', 'd11', 'd12', 'd13', 'd14', 'd16', 'd20']);
+assert.deepEqual(s02.map((l) => l.n), ['d21', 'd01', 'd02', 'd05', 'd06', 'd11', 'd12', 'd13', 'd14', 'd16', 'd20']);
 assert.equal(s02.find((l) => l.n === 'd05').answer, 'Sure, one second.', '끈 줄 뒤의 짝이 밀리지 않는다');
 d03[w.tabs.drills[0].indexOf('active')] = true;
-console.log('안전장치: answers가 비었거나 번호 오타·단어 줄 번호뿐이면 모든 18줄, 줄을 꺼도 짝이 밀리지 않음 (번호 = drill_id 끝)');
+console.log('안전장치: answers가 비었거나 번호 오타·단어 줄 번호뿐이면 모든 19줄, 줄을 꺼도 짝이 밀리지 않음 (번호 = drill_id 끝)');
 
 // ④ 챕터 목록: 걸러지는 수검자만 script(drill_id 순서), 아니면 없음. 153단계 표시가 걸러진 앞 3줄에 있으면 미리 보기에 둘 다 반영
 row('chapters', { chapter_id: 'ch99', order: 99, title: '시험', goal: '- 시험', keywords: 'x', scene: 'x', published: true, course: 'en' });
@@ -122,7 +130,7 @@ const n1 = token('ch99', 'ch99-s01').r.script;
 assert.deepEqual(preview(c99, b['ch99-s01']), n1.slice(0, 3).map((l) => l.nurse), '미리 보기 = 대본 카드 앞 3줄');
 const c04 = chs.find((c) => c.chapter_id === 'ch04');
 for (const p of c04.scenarios.filter((x) => ANS[x.scenario_id])) {
-  assert.deepEqual(p.script, Object.keys(ANS[p.scenario_id]).sort().map((n) => `ch04-${n}`), p.scenario_id);
+  assert.deepEqual(p.script, byOrder(ANS[p.scenario_id]).map((n) => `ch04-${n}`), p.scenario_id);
   assert.deepEqual(preview(c04, p), token('ch04', p.scenario_id).r.script.slice(0, 3).map((l) => l.nurse), p.scenario_id + ' 미리 보기');
 }
 console.log('챕터 목록: 걸러지는 수검자만 script, 미리 보기 = 대본 카드 앞 3줄 ({…|call}·{…|dob} 둘 다 반영)');
